@@ -131,10 +131,7 @@ const pulledSeqNums = (requestId: string, messages: ReadonlyArray<Message>) =>
     .flatMap((message) => message.values ?? [])
     .flatMap((response) => response.batch.map((item) => item.eventEncoded.seqNum))
 
-/**
- * Runs the production sync Durable Object in memory: its storage is an in-memory SQLite database, and each
- * socket records what the Durable Object sends and answers every chunk with an ack, as the Effect RPC client does.
- */
+/** Runs the production sync Durable Object in memory, with an in-memory SQLite database as its storage. */
 const makeBackend = (options: MakeDurableObjectClassOptions) => {
   const db = new DatabaseSync(':memory:')
   const sockets: CfTypes.WebSocket[] = []
@@ -166,81 +163,92 @@ const makeBackend = (options: MakeDurableObjectClassOptions) => {
   const durableObject = new SyncBackendDO(ctx as unknown as CfTypes.DurableObjectState, {})
 
   const connect = () => {
-    const messages: Message[] = []
-    const waiters = new Set<{ from: number; matches: (message: Message) => boolean; resolve: () => void }>()
-    let attachment: unknown = Schema.encodeSync(WebSocketAttachmentSchema)({ storeId, pullRequestIds: [] })
-    let holdFrom: ((message: Message) => boolean) | undefined
-    let heldAcks: string[] | undefined
-
-    const deliver = async (message: unknown) => {
-      await durableObject.webSocketMessage!(ws, JSON.stringify(message))
-    }
-    const ack = (requestId: string) => setTimeout(() => void deliver({ _tag: 'Ack', requestId }), 0)
-
-    const socket = {
-      serializeAttachment: (value: unknown) => {
-        attachment = value
-      },
-      deserializeAttachment: () => attachment,
-      close: () => undefined,
-      send: (data: string) => {
-        // oxlint-disable-next-line typescript-eslint(no-unsafe-type-assertion) -- Effect RPC writes JSON-encoded protocol messages.
-        const message = JSON.parse(data) as Message
-        messages.push(message)
-        for (const waiter of waiters) {
-          if (messages.indexOf(message) >= waiter.from && waiter.matches(message) === true) {
-            waiters.delete(waiter)
-            waiter.resolve()
-          }
-        }
-        if (message._tag === 'Chunk' && message.requestId !== undefined) {
-          if (holdFrom?.(message) === true) {
-            holdFrom = undefined
-            heldAcks = []
-          }
-          if (heldAcks === undefined) ack(message.requestId)
-          else heldAcks.push(message.requestId)
-        }
-      },
-    }
-    // oxlint-disable-next-line typescript-eslint(no-unsafe-type-assertion) -- The test stubs the narrow WebSocket API the RPC server and fan-out use.
-    const ws = socket as unknown as CfTypes.WebSocket
-    sockets.push(ws)
-
-    const waitFor = (matches: (message: Message) => boolean, from = 0) =>
-      Effect.promise(
-        () =>
-          new Promise<void>((resolve) => {
-            if (messages.slice(from).some(matches) === true) return resolve()
-            waiters.add({ from, matches, resolve })
-          }),
-      ).pipe(Effect.timeout('5 seconds'), Effect.orDie)
-
-    return {
-      messages,
-      waitFor,
-      send: (message: unknown) => Effect.promise(() => deliver(message)),
-      /** Sends a request and waits for its successful exit. */
-      request: (message: { id: string }) =>
-        Effect.gen(function* () {
-          yield* Effect.promise(() => deliver(message))
-          yield* waitFor((response) => response._tag === 'Exit' && response.requestId === message.id)
-          const exit = messages.find((response) => response._tag === 'Exit' && response.requestId === message.id)
-          Vitest.expect(exit?.exit).toMatchObject({ _tag: 'Success' })
-        }),
-      /** Withholds the acks of the first chunk that matches and of every chunk after it. */
-      holdAcksFrom: (matches: (message: Message) => boolean) => {
-        holdFrom = matches
-      },
-      releaseAcks: () => {
-        const held = heldAcks ?? []
-        heldAcks = undefined
-        for (const requestId of held) ack(requestId)
-      },
-    }
+    const socket = makeTestSocket(async (ws, data) => {
+      await durableObject.webSocketMessage!(ws, data)
+    })
+    sockets.push(socket.ws)
+    return socket
   }
 
   return { connect }
+}
+
+/**
+ * A client's WebSocket to the sync Durable Object. It records every frame the Durable Object sends and answers each
+ * chunk with an ack on a later task, as the Effect RPC client does, unless the test holds the acks. It keeps the
+ * attachment the Durable Object writes, as the Workers runtime does.
+ */
+const makeTestSocket = (receive: (ws: CfTypes.WebSocket, data: string) => Promise<void>) => {
+  const messages: Message[] = []
+  const waiters = new Set<{ from: number; matches: (message: Message) => boolean; resolve: () => void }>()
+  let attachment: unknown = Schema.encodeSync(WebSocketAttachmentSchema)({ storeId, pullRequestIds: [] })
+  let holdFrom: ((message: Message) => boolean) | undefined
+  let heldAcks: string[] | undefined
+
+  const deliver = (message: unknown) => receive(ws, JSON.stringify(message))
+  const ack = (requestId: string) => setTimeout(() => void deliver({ _tag: 'Ack', requestId }), 0)
+
+  const socket = {
+    serializeAttachment: (value: unknown) => {
+      attachment = value
+    },
+    deserializeAttachment: () => attachment,
+    close: () => undefined,
+    send: (data: string) => {
+      // oxlint-disable-next-line typescript-eslint(no-unsafe-type-assertion) -- Effect RPC writes JSON-encoded protocol messages.
+      const message = JSON.parse(data) as Message
+      messages.push(message)
+      for (const waiter of waiters) {
+        if (messages.indexOf(message) >= waiter.from && waiter.matches(message) === true) {
+          waiters.delete(waiter)
+          waiter.resolve()
+        }
+      }
+      if (message._tag === 'Chunk' && message.requestId !== undefined) {
+        if (holdFrom?.(message) === true) {
+          holdFrom = undefined
+          heldAcks = []
+        }
+        if (heldAcks === undefined) ack(message.requestId)
+        else heldAcks.push(message.requestId)
+      }
+    },
+  }
+  // oxlint-disable-next-line typescript-eslint(no-unsafe-type-assertion) -- The test stubs the narrow WebSocket API the RPC server and fan-out use.
+  const ws = socket as unknown as CfTypes.WebSocket
+
+  const waitFor = (matches: (message: Message) => boolean, from = 0) =>
+    Effect.promise(
+      () =>
+        new Promise<void>((resolve) => {
+          if (messages.slice(from).some(matches) === true) return resolve()
+          waiters.add({ from, matches, resolve })
+        }),
+    ).pipe(Effect.timeout('5 seconds'), Effect.orDie)
+
+  return {
+    ws,
+    messages,
+    waitFor,
+    send: (message: unknown) => Effect.promise(() => deliver(message)),
+    /** Sends a request and waits for its successful exit. */
+    request: (message: { id: string }) =>
+      Effect.gen(function* () {
+        yield* Effect.promise(() => deliver(message))
+        yield* waitFor((response) => response._tag === 'Exit' && response.requestId === message.id)
+        const exit = messages.find((response) => response._tag === 'Exit' && response.requestId === message.id)
+        Vitest.expect(exit?.exit).toMatchObject({ _tag: 'Success' })
+      }),
+    /** Withholds the acks of the first chunk that matches and of every chunk after it. */
+    holdAcksFrom: (matches: (message: Message) => boolean) => {
+      holdFrom = matches
+    },
+    releaseAcks: () => {
+      const held = heldAcks ?? []
+      heldAcks = undefined
+      for (const requestId of held) ack(requestId)
+    },
+  }
 }
 
 /** The part of Node's built-in SQLite that the test uses. This package's types are the Workers runtime's, not Node's. */
