@@ -180,7 +180,11 @@ const makeBackend = (options: MakeDurableObjectClassOptions) => {
  */
 const makeTestSocket = (receive: (ws: CfTypes.WebSocket, data: string) => Promise<void>) => {
   const messages: Message[] = []
-  const waiters = new Set<{ from: number; matches: (message: Message) => boolean; resolve: () => void }>()
+  const waiters = new Set<{
+    from: number
+    matches: (message: Message) => boolean
+    resolve: (message: Message) => void
+  }>()
   let attachment: unknown = Schema.encodeSync(WebSocketAttachmentSchema)({ storeId, pullRequestIds: [] })
   let holdFrom: ((message: Message) => boolean) | undefined
   let heldAcks: string[] | undefined
@@ -201,7 +205,7 @@ const makeTestSocket = (receive: (ws: CfTypes.WebSocket, data: string) => Promis
       for (const waiter of waiters) {
         if (messages.indexOf(message) >= waiter.from && waiter.matches(message) === true) {
           waiters.delete(waiter)
-          waiter.resolve()
+          waiter.resolve(message)
         }
       }
       if (message._tag === 'Chunk' && message.requestId !== undefined) {
@@ -217,11 +221,13 @@ const makeTestSocket = (receive: (ws: CfTypes.WebSocket, data: string) => Promis
   // oxlint-disable-next-line typescript-eslint(no-unsafe-type-assertion) -- The test stubs the narrow WebSocket API the RPC server and fan-out use.
   const ws = socket as unknown as CfTypes.WebSocket
 
+  /** Waits for the first frame at or after index `from` that matches, and returns it. */
   const waitFor = (matches: (message: Message) => boolean, from = 0) =>
     Effect.promise(
       () =>
-        new Promise<void>((resolve) => {
-          if (messages.slice(from).some(matches) === true) return resolve()
+        new Promise<Message>((resolve) => {
+          const sent = messages.slice(from).find(matches)
+          if (sent !== undefined) return resolve(sent)
           waiters.add({ from, matches, resolve })
         }),
     ).pipe(Effect.timeout('5 seconds'), Effect.orDie)
@@ -235,9 +241,8 @@ const makeTestSocket = (receive: (ws: CfTypes.WebSocket, data: string) => Promis
     request: (message: { id: string }) =>
       Effect.gen(function* () {
         yield* Effect.promise(() => deliver(message))
-        yield* waitFor((response) => response._tag === 'Exit' && response.requestId === message.id)
-        const exit = messages.find((response) => response._tag === 'Exit' && response.requestId === message.id)
-        Vitest.expect(exit?.exit).toMatchObject({ _tag: 'Success' })
+        const exit = yield* waitFor((response) => response._tag === 'Exit' && response.requestId === message.id)
+        Vitest.expect(exit.exit).toMatchObject({ _tag: 'Success' })
       }),
     /** Withholds the acks of the first chunk that matches and of every chunk after it. */
     holdAcksFrom: (matches: (message: Message) => boolean) => {
