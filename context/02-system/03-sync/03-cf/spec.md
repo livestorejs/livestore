@@ -54,7 +54,11 @@ arbitrates pushes and fans out live pull streams to subscribers
   both (`pull.ts`). A terminal WebSocket RPC `Exit`
   removes its request ID from the attachment so later pushes target only active
   pulls; a connection-level RPC `Defect` clears all of the socket's request IDs
-  because the client terminates every outstanding request. Each DO-RPC callback
+  because the client terminates every outstanding request. The defect also
+  advances the socket's pull generation, and a pull adds its request ID only
+  if the generation is still the one it started in, so a pull that was still
+  catching up when the defect landed never joins afterwards
+  (`ws-rpc-server.ts`). Each DO-RPC callback
   carries the subscription's `storeId` (`push.ts` → `emitStreamResponse` →
   `syncUpdateRpc(payload, storeId)`), so a client DO that was evicted and
   reconstructed can re-boot its store — whose boot catches up — before

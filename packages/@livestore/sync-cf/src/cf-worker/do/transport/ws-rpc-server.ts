@@ -28,15 +28,16 @@ export const makeRpcHandlers = ({
   SyncWsRpc.toLayer({
     'SyncWsRpc.Pull': (req, { requestId }) =>
       Effect.gen(function* () {
+        const { ws } = yield* WsContext
+        const generation = pullGeneration(ws)
         const spanOptions = yield* rpcSpanOptions
         const headers = yield* getForwardedHeaders
-        const { ws } = yield* WsContext
         return makeEndingPullStream({
           req,
           payload: req.payload,
           headers,
           // `push.ts` sends later events to the request ids in the socket's attachment, which survives hibernation.
-          ...(req.live === true ? { subscribe: () => addPullRequestId(ws, requestId) } : {}),
+          ...(req.live === true ? { subscribe: () => addPullRequestId(ws, requestId, generation) } : {}),
         }).pipe(
           Stream.provide(DoCtx.layer({ doSelf, doOptions, from: { storeId: req.storeId } })),
           Stream.mapError((cause) =>
@@ -77,7 +78,25 @@ export const makeRpcHandlers = ({
       ).pipe(observability.effect),
   })
 
-const addPullRequestId = (ws: CfTypes.WebSocket, requestId: string | number) => {
+/**
+ * Starts a new pull generation on the socket. Called on a connection-level RPC defect, after which the client has
+ * failed every request it had open: a pull from an earlier generation that is still catching up never lists itself.
+ */
+export const advancePullGeneration = (ws: CfTypes.WebSocket) => {
+  pullGenerations.set(ws, pullGeneration(ws) + 1)
+}
+
+/**
+ * Each socket's pull generation. A pull that has not listed itself yet exists only in memory, so its generation can
+ * too: hibernation ends the pull along with the map.
+ */
+const pullGenerations = new WeakMap<CfTypes.WebSocket, number>()
+
+const pullGeneration = (ws: CfTypes.WebSocket) => pullGenerations.get(ws) ?? 0
+
+/** Lists a live pull in the socket's attachment, unless a protocol defect has ended it since its request arrived. */
+const addPullRequestId = (ws: CfTypes.WebSocket, requestId: string | number, generation: number) => {
+  if (pullGeneration(ws) !== generation) return
   const { pullRequestIds, ...rest } = Schema.decodeUnknownSync(WebSocketAttachmentSchema)(ws.deserializeAttachment())
   ws.serializeAttachment(
     Schema.encodeSync(WebSocketAttachmentSchema)({ ...rest, pullRequestIds: [...pullRequestIds, requestId] }),

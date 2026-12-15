@@ -111,6 +111,42 @@ Vitest.describe('sync-cf live WebSocket pull gets each event once, in order', ()
   )
 })
 
+Vitest.describe('sync-cf live WebSocket pull ended by a protocol defect', () => {
+  Vitest.live('stays out of the fan-out when its ack arrives after the defect', () =>
+    Effect.gen(function* () {
+      const backend = makeBackend({})
+      const reader = backend.connect()
+      const writer = backend.connect()
+      const endedPullId = '1'
+      const freshPullId = '2'
+
+      // Withholding the client's ack of the empty first response holds the pull before its final read of the log.
+      const emptyResponse = (message: Message) => isChunkFor(endedPullId, message)
+      reader.holdAcksFrom(emptyResponse)
+      yield* reader.send(livePull(endedPullId))
+      yield* reader.waitFor(emptyResponse)
+
+      // A frame the server cannot parse is a protocol defect, on which the client fails every request it has open.
+      yield* reader.sendRaw('{')
+      const defect = yield* reader.waitFor((message) => message._tag === 'Defect')
+      const defectAt = reader.messages.indexOf(defect)
+
+      // The late ack lets the ended pull make its final read of the log, after which it would list itself.
+      yield* reader.releaseAcks()
+      yield* reader.send(livePull(freshPullId))
+      yield* reader.waitForListed(freshPullId)
+
+      yield* writer.request(push('3', [1]))
+      yield* writer.request(push('4', [2]))
+      yield* reader.waitFor((message) => pulledSeqNums(freshPullId, [message]).includes(2))
+
+      Vitest.expect(reader.pullRequestIds()).toEqual([freshPullId])
+      Vitest.expect(reader.messages.slice(defectAt).filter((message) => isChunkFor(endedPullId, message))).toEqual([])
+      Vitest.expect(pulledSeqNums(freshPullId, reader.messages)).toEqual([1, 2])
+    }),
+  )
+})
+
 /** The Effect RPC messages the Durable Object sends, as far as the test reads them. */
 type Message = {
   readonly _tag: string
@@ -285,6 +321,8 @@ const makeTestSocket = (receive: (ws: CfTypes.WebSocket, data: string) => Promis
     pullRequestIds,
     waitForListed,
     send: (message: unknown) => Effect.promise(() => deliver(message)),
+    /** Sends a frame as is, such as one that is not valid JSON. */
+    sendRaw: (data: string) => Effect.promise(() => receive(ws, data)),
     /** Sends a request and waits for its successful exit. */
     request: (message: { id: string }) =>
       Effect.gen(function* () {
