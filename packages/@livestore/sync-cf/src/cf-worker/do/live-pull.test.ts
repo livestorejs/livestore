@@ -75,12 +75,38 @@ Vitest.describe('sync-cf live WebSocket pull gets each event once, in order', ()
       yield* puller.waitFor(endOfFirstPage)
 
       yield* pusher.request(push('5', [301]))
-      puller.releaseAcks()
+      yield* puller.releaseAcks()
+      yield* puller.waitForListed(pullId)
 
       yield* pusher.request(push('6', [302]))
       yield* puller.waitFor((message) => pulledSeqNums(pullId, [message]).includes(302))
 
       Vitest.expect(pulledSeqNums(pullId, puller.messages)).toEqual(range(1, 302))
+    }),
+  )
+
+  Vitest.live('when a push lands before the final catch-up read', () =>
+    Effect.gen(function* () {
+      const backend = makeBackend({})
+      const puller = backend.connect()
+      const pusher = backend.connect()
+
+      // Withholding the client's ack of the empty first response holds the pull before its final read of the log.
+      const emptyResponse = (message: Message) => isChunkFor(pullId, message)
+      puller.holdAcksFrom(emptyResponse)
+      yield* puller.send(livePull(pullId))
+      yield* puller.waitFor(emptyResponse)
+
+      // The pull is not listed for the fan-out yet, so only its final catch-up read can send event 1.
+      yield* pusher.request(push('2', [1]))
+      yield* puller.releaseAcks()
+      yield* puller.waitForListed(pullId)
+
+      // Once listed, the pull gets event 2 from the fan-out alone.
+      yield* pusher.request(push('3', [2]))
+      yield* puller.waitFor((message) => pulledSeqNums(pullId, [message]).includes(2))
+
+      Vitest.expect(pulledSeqNums(pullId, puller.messages)).toEqual([1, 2])
     }),
   )
 })
@@ -176,7 +202,7 @@ const makeBackend = (options: MakeDurableObjectClassOptions) => {
 /**
  * A client's WebSocket to the sync Durable Object. It records every frame the Durable Object sends and answers each
  * chunk with an ack on a later task, as the Effect RPC client does, unless the test holds the acks. It keeps the
- * attachment the Durable Object writes, as the Workers runtime does.
+ * attachment the Durable Object writes, as the Workers runtime does, so a test can wait for a pull to be listed in it.
  */
 const makeTestSocket = (receive: (ws: CfTypes.WebSocket, data: string) => Promise<void>) => {
   const messages: Message[] = []
@@ -185,6 +211,7 @@ const makeTestSocket = (receive: (ws: CfTypes.WebSocket, data: string) => Promis
     matches: (message: Message) => boolean
     resolve: (message: Message) => void
   }>()
+  const listingWaiters = new Set<{ requestId: string; resolve: () => void }>()
   let attachment: unknown = Schema.encodeSync(WebSocketAttachmentSchema)({ storeId, pullRequestIds: [] })
   let holdFrom: ((message: Message) => boolean) | undefined
   let heldAcks: string[] | undefined
@@ -195,6 +222,12 @@ const makeTestSocket = (receive: (ws: CfTypes.WebSocket, data: string) => Promis
   const socket = {
     serializeAttachment: (value: unknown) => {
       attachment = value
+      for (const waiter of listingWaiters) {
+        if (pullRequestIds().includes(waiter.requestId) === true) {
+          listingWaiters.delete(waiter)
+          waiter.resolve()
+        }
+      }
     },
     deserializeAttachment: () => attachment,
     close: () => undefined,
@@ -232,10 +265,25 @@ const makeTestSocket = (receive: (ws: CfTypes.WebSocket, data: string) => Promis
         }),
     ).pipe(Effect.timeout('5 seconds'), Effect.orDie)
 
+  /** The request ids of the pulls that the push fan-out sends to on this socket. */
+  const pullRequestIds = () => Schema.decodeUnknownSync(WebSocketAttachmentSchema)(attachment).pullRequestIds
+
+  /** Waits until the attachment lists the pull, which a live pull does once it has caught up with the log. */
+  const waitForListed = (requestId: string) =>
+    Effect.promise(
+      () =>
+        new Promise<void>((resolve) => {
+          if (pullRequestIds().includes(requestId) === true) return resolve()
+          listingWaiters.add({ requestId, resolve })
+        }),
+    ).pipe(Effect.timeout('5 seconds'), Effect.orDie)
+
   return {
     ws,
     messages,
     waitFor,
+    pullRequestIds,
+    waitForListed,
     send: (message: unknown) => Effect.promise(() => deliver(message)),
     /** Sends a request and waits for its successful exit. */
     request: (message: { id: string }) =>
@@ -248,11 +296,13 @@ const makeTestSocket = (receive: (ws: CfTypes.WebSocket, data: string) => Promis
     holdAcksFrom: (matches: (message: Message) => boolean) => {
       holdFrom = matches
     },
-    releaseAcks: () => {
-      const held = heldAcks ?? []
-      heldAcks = undefined
-      for (const requestId of held) ack(requestId)
-    },
+    /** Sends the withheld acks, in order, and answers later chunks again as they arrive. */
+    releaseAcks: () =>
+      Effect.promise(async () => {
+        const held = heldAcks ?? []
+        heldAcks = undefined
+        for (const requestId of held) await deliver({ _tag: 'Ack', requestId })
+      }),
   }
 }
 
