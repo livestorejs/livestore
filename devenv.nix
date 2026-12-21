@@ -1,76 +1,9 @@
 {
   pkgs,
   lib,
-  inputs,
   ...
 }:
 let
-  # Pinned input, not ./repos/effect-utils: `mr:lock-sync-check` already keeps
-  # devenv.lock in step with megarepo.lock, so reading the gitignored checkout
-  # only added a way for a drifted member to break evaluation (#1467).
-  effectUtils = inputs.effect-utils;
-  effectUtilsPackages = effectUtils.packages.${pkgs.system};
-  effectTsgo = effectUtilsPackages.effect-tsgo;
-  taskModules = effectUtils.devenvModules.tasks;
-  pnpmPkg = effectUtils.lib.mkPnpm { inherit pkgs; };
-  ci = builtins.getEnv "CI" != "";
-
-  # Custom oxlint with NAPI bindings + @overeng/oxc-config JS plugin
-  oxlintNpm = effectUtils.lib.mkOxlintNpm {
-    inherit pkgs;
-    bun = pkgs.bun;
-  };
-  oxlintWithPlugins = effectUtils.lib.mkOxlintWithPlugins {
-    inherit pkgs oxlintNpm;
-  };
-
-  # Packages managed by pnpm (shared between pnpm and clean modules)
-  # NOTE: Using pnpm temporarily due to bun bugs. Plan to switch back once fixed.
-  # See: effect-utils/context/workarounds/bun-issues.md
-  pnpmPackages = [
-    "."
-    "docs"
-    "docs/src/content/_assets/code"
-    # examples
-    "examples/cloudflare-todomvc"
-    "examples/tutorial-starter"
-    "examples/web-email-client"
-    "examples/web-linearlite"
-    "examples/web-todomvc"
-    "examples/web-todomvc-script"
-    "examples/web-todomvc-sync-cf"
-    # packages/@livestore
-    "packages/@livestore/adapter-cloudflare"
-    "packages/@livestore/adapter-web"
-    "packages/@livestore/common"
-    "packages/@livestore/common-cf"
-    "packages/@livestore/effect-playwright"
-    "packages/@livestore/framework-toolkit"
-    "packages/@livestore/livestore"
-    "packages/@livestore/peer-deps"
-    "packages/@livestore/react"
-    "packages/@livestore/sqlite-wasm"
-    "packages/@livestore/sync-cf"
-    "packages/@livestore/utils"
-    "packages/@livestore/utils-dev"
-    "packages/@livestore/wa-sqlite"
-    "packages/@livestore/webmesh"
-    # packages/@local
-    "packages/@local/astro-tldraw"
-    "packages/@local/astro-twoslash-code"
-    "packages/@local/astro-twoslash-code/example"
-    "packages/@local/shared"
-    # tests
-    "tests/integration"
-    "tests/package-common"
-    "tests/perf"
-    "tests/perf-eventlog"
-    "tests/sync-provider"
-    "tests/wa-sqlite"
-    # other
-    "scripts"
-  ];
-
   devtoolsArtifactRepackExec = publishFlag: ''
     set -euo pipefail
     cd "$DEVENV_ROOT"
@@ -309,144 +242,16 @@ let
 in
 {
   imports = [
-    # Share bootstrap-safe native-devenv + Effect-utils capture orchestration.
-    # Auto mode retains system-stack detection with a worktree-local fallback.
-    (effectUtils.devenvModules.observability {
-      project = "livestore";
-      backend = "auto";
-      wireInto = [ "check:all" ];
-    })
-    # Playwright browser drivers and environment setup
-    inputs.playwright.devenvModules.default
-    # Shared task modules from effect-utils
-    taskModules.genie
-    # gh:apply-labels / gh:check-labels — reconcile .github/labels.json with live labels.
-    (taskModules.gh-labels { repo = "livestorejs/livestore"; })
-    (taskModules.megarepo { syncAll = !ci; })
-    (taskModules.flake-lock-duplicates {
-      lockfiles = [ "packages/@livestore/wa-sqlite/flake.lock" ];
-    })
-    (taskModules.check {
-      hasTests = false;
-      # `hasNixCheck` gates the nix-cli build tasks (nix:check:quick / nix:flake:check), which
-      # this repo does not use. Nix *linting* is separate and wired in via extraChecks below.
-      hasNixCheck = false;
-      extraChecks = [
-        "lint:nix"
-        "nix:flake-lock:check-duplicates"
-        "quarantine:check"
-      ];
-    })
-    (taskModules.clean {
-      packages = pnpmPackages;
-      extraDirs = [ ".astro" ];
-    })
-    # Lint tasks via lint-oxc plus local aggregate wrappers.
-    # nixfmt formatting and deadnix dead-code checks over this repo's tracked `.nix` files.
-    # Gated through `extraChecks` above rather than run standalone.
-    (taskModules.lint-nix { })
-    (
-      { config, ... }:
-      let
-        lint =
-          (taskModules.lint-oxc {
-            inherit pnpmPkg;
-            lintPaths = [
-              "packages"
-              "tests"
-              "scripts"
-              "docs"
-              ".github"
-            ];
-            geniePatterns = [
-              ".github/workflows/*.genie.ts"
-              ".oxfmtrc.json.genie.ts"
-              ".oxlintrc.json.genie.ts"
-              "scripts/*.genie.ts"
-              "docs/*.genie.ts"
-              "docs/src/**/*.genie.ts"
-              "tests/**/*.genie.ts"
-              "packages/@livestore/*/*.genie.ts"
-              "packages/@local/*/*.genie.ts"
-              "packages/@local/*/**/*.genie.ts"
-            ];
-            genieCoverageDirs = [
-              "packages"
-              "tests"
-              "docs"
-              "scripts"
-            ];
-            # Keep wa-sqlite unmanaged by Genie for now.
-            # Effect-utils now supports exclusions for the coverage check.
-            genieCoverageExcludes = [ "packages/@livestore/wa-sqlite/" ];
-            tsconfig = "tsconfig.dev.json";
-          })
-            { inherit lib pkgs config; };
-      in
-      lint
-    )
-    (taskModules.pnpm {
-      packages = pnpmPackages;
-      inherit pnpmPkg;
-    })
-    # PR-preview reporting: provides workflow-report:{collect-bundle,
-    # render-comment-body,publish}, invoked by the generated report-pr-preview
-    # CI job. Replaces the former `nix run <effect-utils>#workflow-report` flake
-    # entrypoint (removed upstream when reporting moved into ci-tools).
-    (taskModules.workflow-report {
-      ciToolsBin = "${effectUtilsPackages.ci-tools}/bin/ci-tools";
-    })
-    # Setup task (auto-runs in enterShell)
-    (taskModules.setup {
-      requiredTasks = [ ];
-      optionalTasks = [
-        "pnpm:install"
-        "genie:run"
-      ];
-    })
+    # Install, setup, type check, lint and check aggregates.
+    ./nix/devenv-modules/tasks/local/workspace.nix
     # Local task: mono command wrappers for uniform dt interface
     ./nix/devenv-modules/tasks/local/mono-wrappers.nix
     ./nix/devenv-modules/tasks/local/github-rulesets.nix
-    ./nix/devenv-modules/tasks/local/quarantine.nix
-    # LiveStore owns its TypeScript solution; effect-utils no longer exports TS tasks.
-    {
-      tasks = lib.genAttrs [ "ts:check" "ts:build" ] (_: {
-        description = "Type check and build the LiveStore TypeScript solution";
-        exec = "${effectTsgo}/bin/tsgo --build tsconfig.dev.json";
-        after = [
-          "genie:run"
-          "pnpm:install"
-        ];
-      });
-    }
-  ];
-
-  # Non-`.genie.ts` generator inputs (source-of-truth modules that the `.genie.ts`
-  # files import: catalog/topology/validation helpers under genie/). These join the
-  # `genie:run` warm-cache fingerprint so editing e.g. `genie/external.ts` actually
-  # busts the cache and regenerates — otherwise a helper-only edit is silently
-  # skipped as "up to date". The `.genie.ts` sources themselves are already tracked
-  # by the module; the glob overlap with genie/**/*.genie.ts is harmless.
-  effectUtils.genie.extraInputGlobs = [
-    ":(glob)genie/**/*.ts"
-    # The quarantine ledger lives under scripts/ (it is imported by runtime code, so it must
-    # sit inside that project's rootDir) while still being a generator input.
-    ":(glob)scripts/src/shared/quarantine-ledger.ts"
   ];
 
   packages = [
     pkgs.bun
     pkgs.nodejs_24
-    oxlintWithPlugins
-    pkgs.oxfmt
-    # CLIs from effect-utils (Nix-built packages)
-  ]
-  ++ [
-    effectUtilsPackages.genie
-    # `mono test` shells out to `ci-tools quarantine announce` when a target's failure is
-    # tolerated, and `quarantine:check` validates the ledger.
-    effectUtilsPackages.ci-tools
-    effectUtils.packages.${pkgs.system}.megarepo
     pkgs.jq
     pkgs.unzip
     pkgs.deno
@@ -457,9 +262,12 @@ in
   ]
   ++ lib.optionals pkgs.stdenv.isDarwin [ pkgs.cocoapods ];
 
-  # Note: PLAYWRIGHT_BROWSERS_PATH is set by inputs.playwright.devenvModules.default
   env = {
     PUPPETEER_SKIP_DOWNLOAD = "1";
+    # nixpkgs' Playwright browsers; keep `@playwright/test` on the same version as
+    # `pkgs.playwright-driver` so the browser revisions match.
+    PLAYWRIGHT_BROWSERS_PATH = pkgs.playwright-driver.browsers.override { withWebkit = false; };
+    PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = "1";
   }
   // lib.optionalAttrs (!pkgs.stdenv.isDarwin) (
     let
@@ -472,13 +280,6 @@ in
   );
 
   cachix.pull = [ "livestore" ];
-
-  # TODO(upstream): Remove once https://github.com/cachix/devenv/pull/2423 lands.
-  # devenv-tasks' glob crate traverses into node_modules for exec_if_modified patterns,
-  # hashing ~243k files instead of ~800 source files (~10 min overhead per task).
-  # Since oxfmt/oxlint finish in <2s, always running them is faster than broken caching.
-  tasks."lint:check:format".execIfModified = lib.mkForce [ ];
-  tasks."lint:check:oxlint".execIfModified = lib.mkForce [ ];
 
   tasks."release:devtools-artifact:verify" = {
     description = "Verify a public LiveStore DevTools artifact handoff";
@@ -577,13 +378,11 @@ in
       set -euo pipefail
       cd "$DEVENV_ROOT"
 
-      # Changesets edits generated package manifests before Genie re-materializes
-      # them from release/version.json.
-      git ls-files '*package.json' | xargs chmod u+w
+      # Changesets bumps the generated package manifests in place; sync-version-source
+      # then moves release/version.json (their generator input) to the same version.
       DEVENV_TASK_PASSTHROUGH=1 pnpm exec changeset version
       bun scripts/src/commands/changesets.ts restore-prerelease-changesets
       bun scripts/src/commands/changesets.ts sync-version-source
-      DEVENV_TASK_PASSTHROUGH=1 genie
       bun scripts/src/commands/changesets.ts sync-standalone-consumers
       DEVENV_TASK_PASSTHROUGH=1 pnpm install --lockfile-only --no-frozen-lockfile
       bun scripts/src/commands/changesets.ts assert-fixed-versions
@@ -614,8 +413,6 @@ in
     '';
     after = [ "pnpm:install" ];
   };
-
-  # NOTE: check:quick is provided by effect-utils taskModules.check.
 
   git-hooks.enable = true;
   git-hooks.hooks.check-quick = {
@@ -662,12 +459,6 @@ in
     fi
     export PUPPETEER_SKIP_DOWNLOAD="''${PUPPETEER_SKIP_DOWNLOAD:-1}"
 
-    # Add effect-utils scripts to PATH (utility helpers beyond packaged CLIs).
-    if [ -d "$MONOREPO_ROOT/effect-utils/scripts/bin" ]; then
-      export PATH="$MONOREPO_ROOT/effect-utils/scripts/bin:$PATH"
-    fi
-
-    # In the megarepo pattern there's no root node_modules - use scripts workspace's bin instead
     export PATH="$WORKSPACE_ROOT/scripts/bin:$WORKSPACE_ROOT/scripts/node_modules/.bin:$PATH"
 
     if [ "$(uname)" = "Darwin" ]; then
@@ -675,8 +466,7 @@ in
       # Expo/iOS native builds — the Nix `xcbuild` shim's xcrun is incomplete
       # and breaks pod install / Expo prebuild. Do NOT prepend /bin: that
       # would put Bash 3.2 ahead of the Nix bash, and devenv task bodies
-      # (e.g. effect-utils' run_pnpm_install) trip on empty array expansion
-      # under `set -u` in Bash 3.2. /usr/bin/bash doesn't exist on macOS,
+      # trip on empty array expansion under `set -u` in Bash 3.2. /usr/bin/bash doesn't exist on macOS,
       # so prepending only /usr/bin keeps Nix bash in front.
       export PATH="/usr/bin:$PATH"
       unset DEVELOPER_DIR
@@ -689,7 +479,7 @@ in
 
     export NODE_OPTIONS="--disable-warning=ExperimentalWarning"
 
-    # Setup runs via setup module (taskModules.setup) - auto-wired to enterShell
+    # Dependencies install on shell entry via the `setup:run` task (workspace.nix).
 
     if [ "''${CI:-}" != "true" ] && [ "''${LIVESTORE_SKIP_COMPLETIONS:-}" != "1" ]; then
       [ -f "$WORKSPACE_ROOT/scripts/completions.sh" ] && source "$WORKSPACE_ROOT/scripts/completions.sh"

@@ -1,8 +1,8 @@
 {
   inputs = {
-    workspace.url = "github:overengineeringstudio/effect-utils/published";
-    nixpkgs.follows = "workspace/nixpkgs";
-    flake-utils.follows = "workspace/flake-utils";
+    # Kept on the same nixpkgs revision as the repo's devenv.lock.
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    flake-utils.url = "github:numtide/flake-utils";
   };
 
   outputs =

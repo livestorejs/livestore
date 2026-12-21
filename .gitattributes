@@ -14,7 +14,6 @@ package.json linguist-generated=true
 tsconfig.json linguist-generated=true
 **/tsconfig.json linguist-generated=true
 tsconfig.*.json linguist-generated=true
-pnpm-install-contract.json linguist-generated=true
 .github/workflows/*.yml linguist-generated=true
 .github/repo-settings.json linguist-generated=true
 
