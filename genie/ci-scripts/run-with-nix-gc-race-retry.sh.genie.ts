@@ -1,3 +1,3 @@
-import { ciWorkflowSupportFiles } from '#mr/effect-utils/genie/ci-workflow.ts'
+import { textFileArtifact } from '../lib/core.ts'
 
-export default ciWorkflowSupportFiles.nixGcRaceRetryWrapper.output
+export default textFileArtifact(new URL('../templates/run-with-nix-gc-race-retry.sh', import.meta.url))

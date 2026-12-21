@@ -37,7 +37,7 @@ for (const path of files) {
     surfaces.some((prefix) => path.startsWith(prefix)) === true ||
     path.endsWith('.genie.ts') === true ||
     /(?:^|\/)(?:package\.json|tsconfig[^/]*\.json)$/.test(path) === true ||
-    /(?:^|\/)(?:pnpm[^/]*|megarepo\.(?:kdl|lock)|devenv\.[^/]+)$/.test(path) === true ||
+    /(?:^|\/)(?:pnpm[^/]*|devenv\.[^/]+)$/.test(path) === true ||
     path.startsWith('patches/') === true
   )
     add(
@@ -102,13 +102,10 @@ const targets = (value) => {
 const resolveImport = (rawSpecifier, importer) => {
   const specifier = rawSpecifier.split('?')[0]
   if (specifier.startsWith('.') === true) {
-    if (posix.normalize(posix.join(dirname(importer), specifier)).startsWith('repos/') === true)
-      return ['megarepo.lock', 'megarepo.kdl']
     const path = candidates(posix.normalize(posix.join(dirname(importer), specifier))).find((p) => tracked.has(p))
     assert(path, `Unresolved relative import ${specifier} in ${importer}`)
     return [path]
   }
-  if (specifier.startsWith('#mr/') === true) return ['megarepo.lock', 'megarepo.kdl']
   const name = specifier.startsWith('@') === true ? specifier.split('/').slice(0, 2).join('/') : specifier.split('/')[0]
   const pkg = packages.get(name)
   if (pkg === undefined) {

@@ -1,9 +1,8 @@
-import { spawnSync } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
+import fs from 'node:fs'
 
 import { Effect } from '@livestore/utils/effect'
 
-import type { QuarantineKey } from './quarantine-ledger.ts'
+import { type QuarantineEntry, type QuarantineKey, quarantineLedger } from './quarantine-ledger.ts'
 
 /**
  * How a test target's failures reach the job's exit code.
@@ -15,7 +14,7 @@ import type { QuarantineKey } from './quarantine-ledger.ts'
  * when the ledger is empty `QuarantineKey` is `never` and no quarantine can be written at all.
  * (`TestPolicy` is a plain union, so a caller can spell the object literal instead of using
  * {@link quarantined}; the ledger constraint binds either way.) The ledger lives in
- * `scripts/src/shared/quarantine-ledger.ts`; `ci-tools quarantine` owns what an entry means.
+ * `scripts/src/shared/quarantine-ledger.ts`; {@link runTestTarget} defines what an entry means.
  *
  * What this is NOT: a chokepoint. It governs whole invocations, not individual tests, and it
  * is opt-in — `it.skip`, `test.todo`, an `exclude` glob, piping `Effect.ignore` onto the
@@ -37,57 +36,72 @@ export const quarantined = (key: QuarantineKey): TestPolicy => ({ _tag: 'quarant
 
 export { type QuarantineEntry, type QuarantineKey, quarantineLedger } from './quarantine-ledger.ts'
 
-/** Generated from {@link quarantineLedger}; the CLI reads JSON, not TypeScript. */
-export const quarantineLedgerJsonPath = fileURLToPath(new URL('../generated/quarantine-ledger.json', import.meta.url))
-
 /**
  * Runs a test target under its stated policy.
  *
- * A quarantined failure is announced by `ci-tools quarantine announce`, which owns what a
- * quarantine means: it resolves the key against the ledger, refuses an entry applied to a
- * target it does not declare, writes the job-summary line, and emits the `::warning::`
- * annotation. A failure to announce is fatal rather than ignored — tolerating a
- * failure *and* losing its signal is the exact outcome this mechanism exists to prevent.
- *
- * Contract: effect-utils `context/ci-tools/01-quarantine/`.
+ * A quarantined failure is announced rather than silently dropped: a `::warning::` annotation
+ * and a job-summary line carry the ledger entry's reason, issue and expiry. The entry must
+ * declare exactly this target, so a quarantine cannot be reused for another target. Anything
+ * that prevents the announcement is fatal — tolerating a failure *and* losing its signal is
+ * the exact outcome this mechanism exists to prevent. Expiry is enforced by the unit lane
+ * (`test-policy.test.ts`), so an expired entry fails CI until it is renewed or removed.
  */
 export const runTestTarget = <A, E, R>({
   label,
   policy,
   run,
+  ledger = quarantineLedger,
 }: {
   readonly label: string
   readonly policy: TestPolicy
   readonly run: Effect.Effect<A, E, R>
+  /** Overridable for tests; production code always uses the checked-in ledger. */
+  readonly ledger?: Readonly<Record<string, QuarantineEntry>>
 }): Effect.Effect<void, E, R> => {
   if (policy._tag === 'blocking') return run.pipe(Effect.asVoid)
 
   return run.pipe(
     Effect.asVoid,
-    Effect.tapError((cause) => Effect.sync(() => announceQuarantinedFailure(label, policy.key, cause))),
+    Effect.tapError((cause) =>
+      Effect.sync(() => announceQuarantinedFailure({ label, key: policy.key, ledger, cause })),
+    ),
     Effect.ignore,
   )
 }
 
-const announceQuarantinedFailure = (label: string, key: QuarantineKey, cause: unknown): void => {
-  const result = spawnSync(
-    'ci-tools',
-    ['quarantine', 'announce', '--ledger', quarantineLedgerJsonPath, '--key', key, '--label', label],
-    { stdio: 'inherit' },
-  )
+/** Keys of entries whose `expires` date (`YYYY-MM-DD`, UTC) lies before `today`. */
+export const expiredQuarantines = (
+  ledger: Readonly<Record<string, QuarantineEntry>>,
+  today: string = new Date().toISOString().slice(0, 10),
+): string[] => Object.entries(ledger).flatMap(([key, entry]) => (entry.expires < today ? [key] : []))
 
-  // The original failure is carried into the message: this path discards the quarantined
-  // error to surface the announcer's, and without it the red job would say only that
-  // announcing broke, never what actually failed.
-  if (result.error !== undefined) {
+const announceQuarantinedFailure = ({
+  label,
+  key,
+  ledger,
+  cause,
+}: {
+  readonly label: string
+  readonly key: string
+  readonly ledger: Readonly<Record<string, QuarantineEntry>>
+  readonly cause: unknown
+}): void => {
+  const entry = ledger[key]
+  // The original failure is carried into these messages: this path discards the quarantined
+  // error, and without it the red job would say only that announcing broke.
+  if (entry === undefined) {
+    throw new Error(`Quarantine key ${key} is not in the ledger. Original failure for ${label}: ${String(cause)}`)
+  }
+  if (entry.target !== label) {
     throw new Error(
-      `Could not announce quarantined failure for ${label}: ${result.error.message}. Original failure: ${String(cause)}`,
+      `Quarantine ${key} declares target ${entry.target}, not ${label}. Original failure: ${String(cause)}`,
     )
   }
 
-  if (result.status !== 0) {
-    throw new Error(
-      `Announcing the quarantined failure for ${label} failed with exit code ${result.status}. Original failure: ${String(cause)}`,
-    )
+  const detail = `${entry.reason} (${entry.issue}, expires ${entry.expires})`
+  console.log(`::warning title=Quarantined failure: ${label}::${detail}`)
+  const summaryPath = process.env.GITHUB_STEP_SUMMARY
+  if (summaryPath !== undefined && summaryPath !== '') {
+    fs.appendFileSync(summaryPath, `- Quarantined failure tolerated in \`${label}\`: ${detail}\n`)
   }
 }

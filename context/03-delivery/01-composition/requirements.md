@@ -1,7 +1,7 @@
 # Delivery Composition — Requirements
 
 Role: owns how the two repositories compose into one workspace — package
-ownership, megarepo/lock semantics, dev-time dependency resolution, shared
+ownership, pinning semantics, dev-time dependency resolution, shared
 tooling and CI composition, docs-site composition, routing, and history
 preservation.
 
@@ -15,30 +15,30 @@ R20→R13, R21→R14, R22→R15, R23→R16, R24→R17; DQ1→DQ1, DQ3→DQ2.
 
 ## Assumptions
 
-- **LS.DEL.COMP-A01 Shared tooling source:**
-  `overengineeringstudio/effect-utils` supplies canonical devenv modules,
-  genie helpers, CI workflow builders, label/repo settings helpers,
-  oxlint/oxfmt policy, and pnpm policy.
-- **LS.DEL.COMP-A02 Megarepo materialization:** `mr fetch --apply`
-  materializes member repositories under `repos/` as filesystem symlinks that
-  Bun, pnpm, genie, Astro/Starlight, and TypeDoc can read through.
-- **LS.DEL.COMP-A03 Genie resolver scope:** `#mr/<member>/...` imports
-  resolve against the file's own megarepo root. Cross-repo genie composition
-  therefore uses relative imports through materialized `repos/` symlinks.
+- **LS.DEL.COMP-A01 Self-owned tooling source:** Core owns its tooling: the
+  dev shell uses public Nix inputs only, JS tools are lockfile-pinned
+  `devDependencies`, and generated config comes from LiveStore's own generator
+  under `genie/`. Contrib reuses core's tooling through its core checkout.
+- **LS.DEL.COMP-A02 Core checkout in contrib:** Contrib checks out core as a
+  git submodule at `repos/livestore`, a real directory that Bun, pnpm, the
+  generator, Astro/Starlight, and TypeDoc read directly.
+- **LS.DEL.COMP-A03 Relative generator imports:** `.genie.ts` sources import
+  generator helpers by relative path. Contrib's sources reach core's helpers
+  through `repos/livestore/genie/...`.
 - **LS.DEL.COMP-A04 Single docs site:** `docs.livestore.dev` is the canonical
   documentation entry point for every published `@livestore/*` package.
 
 ## Acceptable Tradeoffs
 
-- **LS.DEL.COMP-T01 Asymmetric composition cycle:** Both repos can appear in
-  each other's `megarepo.lock`. The cycle is acceptable only because core
-  records contrib unpinned while contrib records core pinned.
-- **LS.DEL.COMP-T02 Writable materialized core checkout:** Contrib
-  development and CI use a writable materialized core checkout because pnpm
-  writes `node_modules` into workspace package directories.
+- **LS.DEL.COMP-T01 One-way composition:** Only contrib records the other
+  repository. Core CI therefore cannot see a contrib breakage caused by a core
+  change until contrib bumps its core pin.
+- **LS.DEL.COMP-T02 Writable core checkout:** Contrib development and CI use
+  a writable core checkout because pnpm writes `node_modules` into workspace
+  package directories.
 - **LS.DEL.COMP-T03 Docs source can lag package ownership:** Contrib package
   docs may remain sourced from the core docs tree while TypeDoc/code entry
-  points read contrib package source through `repos/livestore-contrib`. Full
+  points read contrib package source from a contrib checkout. Full
   docs-source ownership can move later.
 
 ## Requirements
@@ -57,10 +57,11 @@ R20→R13, R21→R14, R22→R15, R23→R16, R24→R17; DQ1→DQ1, DQ3→DQ2.
 
 ### Must Compose Without Lock Ratchet
 
-- **LS.DEL.COMP-R04 Pinned core in contrib:** Contrib's lock records core
-  pinned to a deterministic commit for development and CI.
-- **LS.DEL.COMP-R05 Unpinned contrib in core:** Core records contrib unpinned
-  for docs-site reads and avoids coordinated lock bumps.
+- **LS.DEL.COMP-R04 Pinned core in contrib:** Contrib's `repos/livestore`
+  submodule pins core to a deterministic commit for development and CI.
+- **LS.DEL.COMP-R05 No contrib pin in core:** Core records no contrib revision,
+  so the repositories never need coordinated pin bumps. Anything in core that
+  reads contrib fetches contrib's default branch when it runs.
 - **LS.DEL.COMP-R06 No implicit cross-repo lock mutation:** CI in one
   repository does not mutate the other repository's lockfile.
 
@@ -76,11 +77,11 @@ R20→R13, R21→R14, R22→R15, R23→R16, R24→R17; DQ1→DQ1, DQ3→DQ2.
 
 ### Must Share Tooling
 
-- **LS.DEL.COMP-R09 Same devenv stack:** Contrib imports the same
-  effect-utils devenv modules as core.
+- **LS.DEL.COMP-R09 Same devenv stack:** Contrib imports core's devenv task
+  modules and Nix packages from its core checkout rather than keeping copies.
 - **LS.DEL.COMP-R10 Shared genie helpers, local ownership manifests:**
   Contrib's generated workspace, package, TypeScript, lint/format, CI,
-  labels, and repo settings files are composed from core/effect-utils helpers
+  labels, and repo settings files are composed from core's generator helpers
   rather than handwritten copies. Final contrib package and example
   membership is owned by contrib, not by core's package topology.
 - **LS.DEL.COMP-R11 Contrib-specific CI identifiers:** Contrib CI uses
@@ -98,9 +99,8 @@ Interacts with `../../04-docs/`.
 - **LS.DEL.COMP-R14 Unified docs navigation and search:** Core and contrib
   package docs render in one sidebar and one search index.
   `refines: LS-R16`
-- **LS.DEL.COMP-R15 Docs build materializes contrib:** Core's docs build
-  materializes contrib before reading contrib TypeDoc entry points or docs
-  content.
+- **LS.DEL.COMP-R15 Docs build fetches contrib:** Core's docs build fetches
+  contrib before reading contrib TypeDoc entry points or docs content.
 
 ### Must Preserve History
 
@@ -117,15 +117,11 @@ Interacts with `../../04-docs/`.
   remain explicit developer and CI gates. Refined by
   [01-developer-environment](./01-developer-environment/requirements.md).
 
-### Must Stay Usable Without Materialization
+### Must Stay Self-Contained
 
-- **LS.DEL.COMP-R19 Core installs and tests without materialization:** A fresh
-  clone of core installs dependencies, typechecks, and runs its test lanes
-  without `mr apply`. Materialization is required to _regenerate_ — Genie
-  sources import `#mr/effect-utils/...`, which resolves through `repos/` or the
-  megarepo store — but generated outputs are committed, so building and testing
-  never need it. Shared tooling therefore reaches core as Nix-built binaries
-  from the `effect-utils` flake input (LS.DEL.COMP-A01) rather than as
-  workspace packages under `repos/`, which would make `pnpm install` depend on
-  materialization for every external contributor. Adopted 2026-07-27; see
-  [.decisions/0001-shared-tooling-consumption-channel.md](./.decisions/0001-shared-tooling-consumption-channel.md).
+- **LS.DEL.COMP-R19 Core works from a fresh public clone:** A fresh clone of
+  core installs dependencies, typechecks, regenerates its generated files, and
+  runs its test lanes using only public inputs and code in the repository,
+  for maintainers, external contributors, and fork CI alike. Adopted
+  2026-12-21, superseding the 2026-07-27 effect-utils consumption channel; see
+  [.decisions/0002-self-owned-tooling.md](./.decisions/0002-self-owned-tooling.md).

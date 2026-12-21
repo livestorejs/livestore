@@ -1,3 +1,3 @@
-import { ciWorkflowSupportFiles } from '#mr/effect-utils/genie/ci-workflow/support-files.ts'
+import { textFileArtifact } from '../lib/core.ts'
 
-export default ciWorkflowSupportFiles.resolveDevenv.output
+export default textFileArtifact(new URL('../templates/resolve-devenv.sh', import.meta.url))

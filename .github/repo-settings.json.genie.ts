@@ -1,6 +1,5 @@
-import { prReviewsPullRequestRule } from '#mr/effect-utils/genie/ci-workflow.ts'
-
 import { requiredCIJobs } from '../genie/ci.ts'
+import { prReviewsPullRequestRule } from '../genie/lib/pr-reviews.ts'
 import { githubRuleset } from '../genie/repo.ts'
 
 export default githubRuleset({

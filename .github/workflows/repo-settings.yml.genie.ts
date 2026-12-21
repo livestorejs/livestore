@@ -3,7 +3,7 @@
  * using only code-owned inline steps and an environment-scoped GitHub App key.
  * See `context/03-delivery/02-release/spec.md` for the reconciliation contract.
  */
-import { bashShellDefaults, defaultActionlintConfig, githubWorkflow } from '../../genie/repo.ts'
+import { bashShellDefaults, githubWorkflow } from '../../genie/repo.ts'
 
 // App ID of the org-owned `livestore-ruleset-reconciler` GitHub App.
 const RECONCILE_APP_ID = '4312996'
@@ -13,7 +13,6 @@ const FORK_PR_APPROVAL_POLICY = 'all_external_contributors'
 
 export default githubWorkflow({
   name: 'Repo settings',
-  actionlint: defaultActionlintConfig,
 
   on: {
     push: {

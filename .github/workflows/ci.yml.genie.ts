@@ -1,11 +1,10 @@
 import { playwrightSuites, syncProviderMatrix } from '../../genie/ci.ts'
+import { prReviewsResolvedJob, prReviewsResolvedJobId } from '../../genie/lib/pr-reviews.ts'
+import { prSnapshotPackJob } from '../../genie/lib/pr-snapshot.ts'
 import { releaseTopologyPath } from '../../genie/pr-snapshot-paths.ts'
 import {
   bashShellDefaults,
-  defaultActionlintConfig,
-  dispatchAlignmentStep,
   githubWorkflow,
-  livestoreDefaultRefPolicyJob,
   livestoreSetupSteps,
   livestoreSetupStepsAfterCheckout,
   namespaceRunner,
@@ -14,20 +13,12 @@ import {
   repoPnpmOnlyBuiltDependencies,
   runDevenvTasksBefore,
 } from '../../genie/repo.ts'
-// Use the pinned member checkout so local generation and CI resolve the same snapshot helper.
-import {
-  prReviewsResolvedJob,
-  prReviewsResolvedJobId,
-  prSnapshotPackJob,
-} from '../../repos/effect-utils/genie/ci-workflow.ts'
 
 // =============================================================================
 // Shared Constants
 // =============================================================================
 
 const GITHUB_RUN_ID = '${{ github.run_id }}'
-const CACHE_PUBLISHER_IF =
-  "github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')"
 const PR_HEAD_SHA = '${{ github.event.pull_request.head.sha || github.sha }}'
 // Deploy credentials are never available to pull-request or manual-dispatch runs.
 const DEPLOY_MAIN_IF = "github.event_name == 'push' && github.ref == 'refs/heads/main'"
@@ -81,7 +72,6 @@ const otelCIJob = (config: { env?: Record<string, string>; steps: unknown[] }) =
 export default githubWorkflow({
   name: 'ci',
   'run-name': `\${{ github.event.pull_request.title || format('Push to {0}', github.ref_name) }} (${PR_HEAD_SHA})`,
-  actionlint: defaultActionlintConfig,
 
   permissions: {
     contents: 'read',
@@ -108,45 +98,6 @@ export default githubWorkflow({
   },
 
   jobs: {
-    'source-policy': livestoreDefaultRefPolicyJob,
-    'publish-nix-cache': standardCIJob({
-      priority: 6,
-      if: CACHE_PUBLISHER_IF,
-      steps: [
-        ...livestoreSetupSteps,
-        {
-          name: 'Build pinned CI setup outputs',
-          run: [
-            'set -euo pipefail',
-            'effect_utils_rev=$(jq -r \'.members["effect-utils"].commit\' megarepo.lock)',
-            'effect_utils="github:overengineeringstudio/effect-utils/$effect_utils_rev"',
-            'nix build --no-link --print-out-paths "$effect_utils#megarepo" "$effect_utils#buck2-capabilities" "$effect_utils#oxlint-npm" nixpkgs#cachix > "$RUNNER_TEMP/livestore-cache-roots"',
-            'mapfile -t roots < "$RUNNER_TEMP/livestore-cache-roots"',
-            'mapfile -t derivations < <(nix-store -q --deriver "${roots[@]}")',
-            'nix-store -q -R "${derivations[@]}" > "$RUNNER_TEMP/livestore-cache-derivations"',
-            'while IFS= read -r drv; do',
-            '  case "$drv" in',
-            '    *-oxc-config*.drv|*-oxlint*.drv|*-closure-info.drv|*-buck2-capabilit*.drv|*-megarepo-buck2-candidate.drv|*-cabal2nix-cachix*.drv|*-mr.js.drv|*-binding-linux-x64-gnu*.drv)',
-            '      nix-store -q --outputs "$drv" ;;',
-            '  esac',
-            'done < "$RUNNER_TEMP/livestore-cache-derivations" | cat "$RUNNER_TEMP/livestore-cache-roots" - | sort -u | while IFS= read -r path; do',
-            '  if nix path-info --offline "$path" >/dev/null 2>&1; then printf "%s\\n" "$path"; fi',
-            'done > "$RUNNER_TEMP/livestore-cache-paths"',
-            'cat "$RUNNER_TEMP/livestore-cache-paths"',
-          ].join('\n'),
-        },
-        {
-          name: 'Push pinned setup outputs to livestore Cachix',
-          if: CACHE_PUBLISHER_IF,
-          env: { CACHIX_AUTH_TOKEN: '${{ secrets.CACHIX_PUSH_TOKEN }}' },
-          run: [
-            'set -euo pipefail',
-            'mapfile -t paths < "$RUNNER_TEMP/livestore-cache-paths"',
-            'cachix push livestore "${paths[@]}"',
-          ].join('\n'),
-        },
-      ],
-    }),
     [prReviewsResolvedJobId]: prReviewsResolvedJob({
       // Q415: hosted under the Q423 exception until 2026-12-31; moves to a fleet profile on admission.
       runsOn: 'ubuntu-latest',
@@ -174,10 +125,7 @@ export default githubWorkflow({
       packTask: 'release:snapshot:pack:git-sha',
     }),
     lint: standardCIJob({
-      steps: [
-        ...livestoreSetupSteps,
-        { name: 'Run lint checks', run: runDevenvTasksBefore('lint:full:with-megarepo-check') },
-      ],
+      steps: [...livestoreSetupSteps, { name: 'Run lint checks', run: runDevenvTasksBefore('lint:full') }],
     }),
 
     'changeset-check': standardCIJob({
@@ -429,7 +377,7 @@ export default githubWorkflow({
     //     'test-integration-playwright',
     //   ],
     //   if: "github.ref == 'refs/heads/main' && github.event_name == 'push'",
-    //   steps: [dispatchAlignmentStep({ targetRepo: 'schickling/megarepo-all' })],
+    //   steps: [/* repository_dispatch to the downstream alignment repo */],
     // },
   },
 })

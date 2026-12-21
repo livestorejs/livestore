@@ -1,8 +1,5 @@
 /**
- * Stable composition contract for peer repos.
- *
- * Keep this file self-contained (no nested repo imports) so composed megarepos
- * can import it without requiring nested megarepo sync.
+ * Version pins and package topology shared by LiveStore's generator sources.
  */
 
 import { livestoreCurrentPackageNames, workspaceCatalogForPackageNames } from './repo-topology.ts'
@@ -69,14 +66,14 @@ export const livestoreWorkspaceCatalog = {
   '@local/tests-wa-sqlite': 'workspace:*',
 } as const
 
-/** LiveStore-only versions not provided by effect-utils base catalog. */
+/** LiveStore version pins (take precedence over the shared catalog in `./repo.ts`). */
 export const livestoreOnlyCatalog = {
   /**
    * LiveStore republishes DevTools artifacts under the LiveStore release version.
    * The source artifact carries its own metadata for artifact lineage and protocol compatibility.
    */
   '@livestore/devtools-vite': process.env.LIVESTORE_RELEASE_VERSION ?? '0.5.1',
-  /** Tanstack router sub-packages not in effect-utils catalog (react-router/react-start/router-plugin are there) */
+  /** Tanstack router sub-packages, pinned with the router packages below */
   '@tanstack/router-core': '1.145.7',
   '@tanstack/history': '1.145.7',
   '@tanstack/router-devtools': '1.145.7',
@@ -147,11 +144,10 @@ export const livestoreOnlyCatalog = {
   madge: '8.0.0',
   yaml: '2.8.1',
   /**
-   * HELD pending a dedicated dep-upgrade PR. The effect-utils base catalog moved these
-   * external deps forward (incl. risky majors: vite 7→8, @types/node 25→26,
-   * @vitejs/plugin-react 5→6, @tanstack/react-router +25 minors). We pin them back to
-   * their prior versions here so this effect-utils bump PR stays scoped to CI/genie
-   * changes; the follow-up PR will take the upgrades. Remove this block once that lands.
+   * HELD pending a dedicated dep-upgrade PR: these stay on their prior versions instead of
+   * the newer shared-catalog versions (incl. risky majors: vite 7→8, @types/node 25→26,
+   * @vitejs/plugin-react 5→6, @tanstack/react-router +25 minors). The follow-up PR takes
+   * the upgrades.
    */
   '@opentelemetry/api': '1.9.0',
   '@opentelemetry/resources': '2.2.0',
