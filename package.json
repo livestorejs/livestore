@@ -44,7 +44,11 @@
   },
   "devDependencies": {
     "@changesets/cli": "^2.31.0",
+    "@effect/tsgo": "0.46.0",
     "@types/node": "25.3.3",
+    "oxfmt": "0.75.0",
+    "oxlint": "1.82.0",
+    "oxlint-tsgolint": "7.0.2001",
     "typescript": "7.0.2",
     "vitest": "4.1.9"
   }

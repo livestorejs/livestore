@@ -74,7 +74,16 @@ const rootWorkspaceExtraFields = {
   },
   devDependencies: {
     '@changesets/cli': '^2.31.0',
-    ...catalog.pick('@types/node', 'typescript', 'vitest'),
+    /**
+     * Repo-wide CLI tools are plain npm devDependencies so the Nix dev shell and the
+     * Minimal Setup run the exact same lockfile-pinned binaries.
+     */
+    '@effect/tsgo': '0.46.0',
+    ...catalog.pick('@types/node'),
+    oxfmt: '0.75.0',
+    oxlint: '1.82.0',
+    'oxlint-tsgolint': '7.0.2001',
+    ...catalog.pick('typescript', 'vitest'),
   },
 } as const
 
