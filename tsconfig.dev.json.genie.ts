@@ -24,6 +24,7 @@ export default tsconfigJson({
     // { path: './docs' },
     { path: './docs/src/content/_assets/code' },
     { path: './scripts' },
+    { path: './genie' },
     { path: './examples/cloudflare-todomvc' },
     { path: './examples/tutorial-starter' },
     { path: './examples/web-email-client' },

@@ -2,16 +2,13 @@
  * Every currently-tolerated test failure in this repository.
  *
  * Empty is the intended steady state: it means no required check is lying. Entries are
- * expected to be rare and short-lived — `ci-tools quarantine validate` fails once an entry's
- * `expires` date passes, so a forgotten quarantine reds a required check instead of silently
- * becoming permanent.
+ * expected to be rare and short-lived — the unit lane fails once an entry's `expires` date
+ * passes (`test-policy.test.ts`), so a forgotten quarantine reds a required check instead of
+ * silently becoming permanent.
  *
- * This module is the source of truth. It stays free of imports so it can be read by a Genie
- * generator source (which must stay out of the runtime dependency closure) and by
- * `test-policy.ts`, which needs the literal type: `QuarantineKey` is
- * uninhabited while the ledger is empty, so `TestPolicy.quarantined(...)` cannot be written
- * without a checked-in entry. `scripts/src/generated/quarantine-ledger.json` is generated from
- * here for the CLI, which cannot read TypeScript.
+ * This module stays free of imports. `test-policy.ts` needs its literal type: `QuarantineKey`
+ * is uninhabited while the ledger is empty, so `TestPolicy.quarantined(...)` cannot be written
+ * without a checked-in entry.
  */
 
 /** A tolerated test failure, and the record that justifies tolerating it. */

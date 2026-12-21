@@ -1,6 +1,7 @@
 # 0003 — Share the PR snapshot pipeline with contrib
 
 Status: accepted
+Amended 2026-12-21: the shared source moved from effect-utils into core (`genie/lib/`), which contrib consumes through its core submodule ([composition decision 0002](../../01-composition/.decisions/0002-self-owned-tooling.md)).
 
 Evidence: byte-identical regeneration of `ci.yml`, `release.yml` and
 `labels.json` when this repository was moved onto the shared factory.

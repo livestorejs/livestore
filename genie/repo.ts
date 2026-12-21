@@ -1,8 +1,6 @@
 /**
- * LiveStore monorepo configuration
- *
- * Extends effect-utils catalog with livestore-specific packages.
- * Uses genie from @overeng/genie for config file generation.
+ * LiveStore monorepo generator configuration: the shared catalog, package and tsconfig defaults,
+ * pnpm policy and CI setup used by the `*.genie.ts` sources (rendered by `genie/generate.ts`).
  *
  * ## Design Decisions
  *
@@ -14,132 +12,123 @@
  * maintained to reflect what a real user project would look like.
  */
 
-import {
-  catalog as effectUtilsCatalog,
-  baseOxlintCategories,
-  baseOxlintIgnorePatterns,
-  baseOxlintPlugins,
-  baseTsconfigCompilerOptions as effectUtilsBaseTsconfigCompilerOptions,
-  commonPnpmPolicySettings,
-  defineCatalog,
-  defineRepoContext,
-  domLib as effectUtilsDomLib,
-  githubRuleset,
-  githubWorkflow,
-  megarepoJson,
-  oxfmtConfig,
-  oxlintConfig,
-  packageTsconfigCompilerOptions as effectUtilsPackageTsconfigCompilerOptions,
-  packageJson,
-  type PnpmPackageClosureConfig,
-  pnpmWorkspaceYaml,
-  projectionArtifact,
-  reactJsx,
-  tsconfigJson,
-  type PackageJsonData,
-  type PnpmWorkspaceData,
-  type WorkspaceIdentity,
-  type WorkspaceMeta,
-  type WorkspaceMetadata,
-  type WorkspacePackage,
-  type WorkspacePackageLike,
-} from '#mr/effect-utils/genie/external.ts'
-import { baseOxfmtIgnorePatterns, baseOxfmtOptions } from '#mr/effect-utils/genie/oxfmt-base.ts'
+import { readFileSync } from 'node:fs'
 
 import { effectV4Catalog, livestoreOnlyCatalog, livestoreWorkspaceCatalog } from './external.ts'
+import {
+  cachixCliBuildStep,
+  cachixStep,
+  checkoutStep,
+  installNixStep,
+  namespaceRunner as namespaceRunnerLabels,
+  pnpmStateSetupStep,
+  prepareCiScriptsStep,
+  preparePinnedDevenvStep,
+  resolveDevenvStep,
+} from './lib/ci-steps.ts'
+import { defineCatalog, type PnpmPackageClosureConfig, type WorkspaceIdentity } from './lib/package-json.ts'
+import type { PnpmSettings } from './lib/pnpm-workspace.ts'
 import { livestoreCurrentPackageNames, type LivestorePackageName } from './repo-topology.ts'
 
-export { baseTsconfigCompilerOptions, reactJsx }
-export {
-  baseOxfmtIgnorePatterns,
-  baseOxfmtOptions,
-  baseOxlintCategories,
-  baseOxlintIgnorePatterns,
-  baseOxlintPlugins,
-  commonPnpmPolicySettings,
-  githubRuleset,
-  githubWorkflow,
-  megarepoJson,
-  oxfmtConfig,
-  oxlintConfig,
-  packageJson,
-  pnpmWorkspaceYaml,
-  projectionArtifact,
-  tsconfigJson,
-}
-export type {
-  PackageJsonData,
-  PnpmPackageClosureConfig,
-  PnpmWorkspaceData,
-  WorkspaceIdentity,
-  WorkspaceMeta,
-  WorkspaceMetadata,
-  WorkspacePackage,
-  WorkspacePackageLike,
-}
+export { githubRuleset, oxfmtConfig, oxlintConfig, tsconfigJson } from './lib/config-files.ts'
+export { runDevenvTasksBefore, nixDiagnosticsArtifactStep } from './lib/ci-steps.ts'
+export { bashShellDefaults, githubWorkflow } from './lib/github-workflow.ts'
+export { packageJson } from './lib/package-json.ts'
+export { pnpmWorkspaceYaml } from './lib/pnpm-workspace.ts'
 
-// TODO: Remove this once effect-utils carries the TS 6 DOM lib cleanup upstream:
-// https://github.com/overengineeringstudio/effect-utils/issues/892
-// TypeScript 6 folds DOM iterable and async-iterable declarations into DOM.
-export const domLib = effectUtilsDomLib.filter((lib) => lib !== 'DOM.Iterable' && lib !== 'DOM.AsyncIterable')
+// =============================================================================
+// TypeScript Configuration
+// =============================================================================
 
-// Strip inherited options that now match defaults so generated
-// tsconfigs only carry LiveStore-specific intent.
-const {
-  allowJs: _allowJs,
-  esModuleInterop: _esModuleInterop,
-  allowSyntheticDefaultImports: _allowSyntheticDefaultImports,
-  forceConsistentCasingInFileNames: _forceConsistentCasingInFileNames,
-  moduleResolution: _moduleResolution,
-  strict: _strict,
-  ...baseTsconfigCompilerOptionsWithoutDefaults
-} = effectUtilsBaseTsconfigCompilerOptions
+/** Browser lib set. TypeScript 6 folds the DOM iterable and async-iterable declarations into DOM. */
+export const domLib = ['ES2024', 'DOM'] as const
 
-const baseTsconfigCompilerOptions = {
-  ...baseTsconfigCompilerOptionsWithoutDefaults,
-  // Full-strict Effect-LSP gate (#811 capstone): LiveStore inherits effect-utils' effectDiagnosticsGate
-  // unchanged — Effect warnings AND suggestions fail `tsgo --build`, not just errors. The advisory
-  // LIVE-MIGRATION BRIDGE that kept the gate errors-only during the burndown is intentionally removed.
-  // LiveStore-specific: the internal @livestore/utils duplicate-package diagnostics are an
-  // LSP workspace-resolution artifact (not real duplication), so they are allowed here.
+/** React JSX configuration */
+export const reactJsx = { jsx: 'react-jsx' as const }
+
+/**
+ * Shared compiler options. Options that match TypeScript defaults are omitted so generated
+ * tsconfigs only carry LiveStore-specific intent.
+ */
+export const baseTsconfigCompilerOptions = {
+  target: 'ES2024',
+  lib: ['ES2024'],
+  module: 'NodeNext',
+  allowImportingTsExtensions: true,
+  rewriteRelativeImportExtensions: true,
+  resolveJsonModule: true,
+  declaration: true,
+  declarationMap: true,
+  sourceMap: true,
+  outDir: 'dist',
+  noUncheckedIndexedAccess: true,
+  exactOptionalPropertyTypes: true,
+  noImplicitReturns: true,
+  noFallthroughCasesInSwitch: true,
+  noImplicitOverride: true,
+  isolatedModules: true,
+  erasableSyntaxOnly: true,
+  verbatimModuleSyntax: true,
+  skipLibCheck: true,
+  // Full-strict Effect-LSP gate: Effect warnings AND suggestions fail `tsgo --build`, not just errors.
+  // The internal @livestore/utils duplicate-package diagnostics are an LSP workspace-resolution
+  // artifact (not real duplication), so they are allowed.
   plugins: [
     {
-      ...effectUtilsBaseTsconfigCompilerOptions.plugins[0],
+      name: '@effect/language-service',
+      ignoreEffectWarningsInTscExitCode: false,
+      ignoreEffectSuggestionsInTscExitCode: false,
+      ignoreEffectErrorsInTscExitCode: false,
+      includeSuggestionsInTsc: true,
+      pipeableMinArgCount: 2,
+      diagnosticSeverity: {
+        missedPipeableOpportunity: 'warning',
+        schemaUnionOfLiterals: 'warning',
+        anyUnknownInErrorContext: 'warning',
+        preferSchemaOverJson: 'warning',
+      },
       allowedDuplicatedPackages: ['@livestore/utils'],
     },
   ],
 } as const
 
-/**
- * Package tsconfig compiler options for livestore.
- * Uses src/ as rootDir (effect-utils uses . for rootDir).
- */
+/** Package tsconfig compiler options: sources live in `src/`, build output in `dist/`. */
 export const packageTsconfigCompilerOptions = {
-  ...effectUtilsPackageTsconfigCompilerOptions,
+  composite: true,
   rootDir: './src',
+  outDir: './dist',
   tsBuildInfoFile: './dist/.tsbuildinfo',
 } as const
 
-/**
- * Internal workspace packages using workspace:* protocol.
- *
- * The repo-root pnpm workspace is the authoritative install owner and lockfile
- * source of truth. Package closures are derived from workspace metadata at
- * build time instead of being committed as package-local pnpm-workspace files.
+/** Standard package tsconfig exclude patterns.
+ * Excludes node_modules and dist to avoid type-checking copied local packages.
+ * Also excludes *.genie.ts files which are only used by the generator, not tsc.
  */
+export const packageTsconfigExclude = ['node_modules', '**/dist', '**/node_modules/.pnpm', '**/*.genie.ts'] as const
 
-const repo = defineRepoContext({
-  name: 'livestore',
-  importMetaUrl: import.meta.url,
-})
+// =============================================================================
+// Catalog & Workspace
+// =============================================================================
 
-const releaseVersion = repo.readJson<{
-  readonly version: string
-}>('release/version.json')
+const releaseVersion: { readonly version: string } = JSON.parse(
+  readFileSync(new URL('../release/version.json', import.meta.url), 'utf8'),
+)
 
-/** Composed catalog - effect-utils base + Effect v4 + livestore-specific + workspace packages */
+/**
+ * External npm versions shared across LiveStore packages. Effect v4 and LiveStore-specific pins
+ * live in `./external.ts` and take precedence.
+ */
+const sharedCatalog = {
+  '@standard-schema/spec': '1.1.0',
+  '@types/react-dom': '19.2.7',
+  typescript: '7.0.2',
+  '@playwright/test': '1.64.1',
+  playwright: '1.64.1',
+} as const
+
+/** Composed catalog: shared versions + Effect v4 + workspace packages + LiveStore-specific pins */
 export const catalog = defineCatalog({
-  ...effectUtilsCatalog,
+  ...sharedCatalog,
   ...effectV4Catalog,
   ...livestoreWorkspaceCatalog,
   ...livestoreOnlyCatalog,
@@ -147,6 +136,10 @@ export const catalog = defineCatalog({
 
 const WORKSPACE_REPO_NAME = 'livestore'
 
+/**
+ * Workspace identity of a package. The repo-root pnpm workspace is the authoritative install owner
+ * and lockfile source of truth; package closures are derived from this metadata at build time.
+ */
 export const workspaceMember = (
   memberPath: string,
   pnpmPackageClosure: PnpmPackageClosureConfig = {},
@@ -155,6 +148,42 @@ export const workspaceMember = (
   memberPath,
   pnpmPackageClosure,
 })
+
+/** Install policy: strict peers, no lifecycle scripts unless allow-listed, verified store content. */
+export const commonPnpmPolicySettings = {
+  dedupePeerDependents: true,
+  strictPeerDependencies: true,
+  peerDependencyRules: {
+    allowedVersions: {
+      typescript: '>=6.0.0',
+      vitest: '>=4.0.0',
+      unplugin: '>=3.0.0',
+    },
+  },
+  packageImportMethod: 'auto',
+  sideEffectsCache: false,
+  verifyStoreIntegrity: true,
+  strictStorePkgContentCheck: true,
+  ignoreScripts: true,
+  minimumReleaseAgeExclude: ['@types/node'],
+  pmOnFail: 'ignore',
+  optimisticRepeatInstall: false,
+  verifyDepsBeforeRun: false,
+  supportedArchitectures: {
+    os: ['linux', 'darwin'],
+    cpu: ['x64', 'arm64'],
+    libc: ['glibc', 'musl'],
+  },
+  allowBuilds: {
+    '@myobie/pty': false,
+    esbuild: false,
+    fsevents: false,
+    'msgpackr-extract': false,
+    'node-pty': false,
+    sharp: false,
+    'unix-dgram': false,
+  },
+} as const satisfies PnpmSettings
 
 export const repoPnpmAllowBuilds = {
   ...commonPnpmPolicySettings.allowBuilds,
@@ -247,160 +276,36 @@ export const effectDevDeps = (...additionalDeps: Parameters<typeof catalog.pick>
   catalog.pick(...utilsEffectPeerDeps, ...additionalDeps)
 
 // =============================================================================
-// TypeScript Configuration Helpers
+// CI
 // =============================================================================
 
-/** Standard package tsconfig exclude patterns.
- * Excludes node_modules and dist to avoid type-checking copied local packages.
- * See: effect-utils/context/workarounds/pnpm-issues.md
- * Also excludes *.genie.ts files which are only used by genie CLI, not tsc.
- */
-export const packageTsconfigExclude = ['node_modules', '**/dist', '**/node_modules/.pnpm', '**/*.genie.ts'] as const
-
-/** Solid JSX configuration */
-export const solidJsx = { jsx: 'preserve' as const, jsxImportSource: 'solid-js' }
-
-import {
-  bashShellDefaults,
-  cachixCliBuildStep,
-  cachixStep,
-  defaultActionlintConfig as defaultActionlintConfigBase,
-  dispatchAlignmentStep,
-  installNixStep,
-  namespaceRunner as effectUtilsNamespaceRunner,
-  applyMegarepoLockStep,
-  checkoutStep,
-  defaultRefPolicyCheckJob,
-  prepareCiScriptsStep,
-  preparedCiRuntimeScriptsDir,
-  preparePinnedDevenvStep,
-  pnpmStateSetupStep,
-  restoreMegarepoStoreStep,
-  runDevenvTasksBefore,
-  nixDiagnosticsArtifactStep,
-  saveMegarepoStoreStep,
-  validateNixStoreStep,
-  workflowReportCollectorStep,
-  workflowReportCommentBodyStep,
-  workflowReportProducerStep,
-  workflowReportPublisherStep,
-} from '#mr/effect-utils/genie/ci-workflow.ts'
-
-export const devenvShellDefaults = {
-  run: { shell: 'devenv shell bash -- -e {0}' },
-} as const
-export { bashShellDefaults }
-export {
-  applyMegarepoLockStep,
-  cachixCliBuildStep,
-  cachixStep,
-  checkoutStep,
-  dispatchAlignmentStep,
-  installNixStep,
-  nixDiagnosticsArtifactStep,
-  pnpmStateSetupStep,
-  preparePinnedDevenvStep,
-  runDevenvTasksBefore,
-  validateNixStoreStep,
-  workflowReportCollectorStep,
-  workflowReportCommentBodyStep,
-  workflowReportProducerStep,
-  workflowReportPublisherStep,
-}
-
-export const defaultActionlintConfig = {
-  ...defaultActionlintConfigBase,
-  selfHostedRunnerLabels: [
-    ...(defaultActionlintConfigBase.selfHostedRunnerLabels ?? []),
-    'namespace-profile-linux-x86-64;job.priority=3',
-    'namespace-profile-linux-x86-64;job.priority=6',
-  ],
-}
-
 /** LiveStore delivery is priority 3; optional background work is priority 6. */
-export const namespaceRunner = (runId: string, priority: 3 | 6 = 3) => {
-  return effectUtilsNamespaceRunner({
-    profile: 'namespace-profile-linux-x86-64',
-    runId,
-    priority,
-    privileged: 'trusted',
-  })
-}
-
-const shellSingleQuote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`
-
-// Commit-tree setup reuses prepared cached subtrees read-only instead of re-authoring them.
-const setupMegarepoRun = (run: string) =>
-  run.replace(
-    'nix run "github:overengineeringstudio/effect-utils/$EU_REV#megarepo" -- apply --all',
-    [
-      'nix run --no-write-lock-file',
-      '"github:overengineeringstudio/effect-utils/$EU_REV#megarepo" -- apply --worktree-mode commit --commit-all-members --lock-sync off',
-    ].join(' '),
-  )
-
-const withNixRetry = <TStep extends { readonly name: string; readonly run: string }>(
-  step: TStep,
-  run = step.run,
-): TStep => ({
-  ...step,
-  run: [
-    `__genie_ci_retry_script='${preparedCiRuntimeScriptsDir}/run-with-nix-gc-race-retry.sh'`,
-    `bash "$__genie_ci_retry_script" ${shellSingleQuote(step.name)} ${shellSingleQuote(run)}`,
-  ].join('\n'),
-})
-
-const withNixSetupRetry = <TStep extends { readonly name: string; readonly run: string }>(step: TStep): TStep =>
-  withNixRetry(step, setupMegarepoRun(step.run))
+export const namespaceRunner = (runId: string, priority: 3 | 6 = 3) =>
+  namespaceRunnerLabels({ profile: 'namespace-profile-linux-x86-64', runId, priority })
 
 /**
- * The megarepo-store sync step, opted into the shared cacheable-store path (#1480). Paired with
- * {@link restoreMegarepoStoreStep} / {@link saveMegarepoStoreStep} (from effect-utils) it stops CI
- * from cold-cloning large members (e.g. `effect-ts/effect`) every run: the store lives at the
- * stable `cacheableMegarepoStore` path so the actions/cache version is stable across runs and
- * restores hit. `withNixSetupRetry` preserves the step's `env` (the cacheable path)
- * and retries transient Nix store races without overriding the producer's flake inputs.
- */
-const stableStoreSyncStep = applyMegarepoLockStep({ cacheableStore: true })
-
-/**
- * Setup steps for livestore CI jobs (without checkout).
- * Uses shared step atoms from effect-utils/genie/ci-workflow.ts.
+ * Setup steps for LiveStore CI jobs after checkout: Nix, the read-only `livestore` Cachix cache, the
+ * CI helper scripts, the devenv pinned in devenv.lock and job-local pnpm state.
  */
 export const livestoreSetupStepsAfterCheckout = [
-  // Copy CI helper scripts after checkout and Nix installation so retry-wrapped
-  // commands keep a stable helper path. Required by the genie CI workflow validator.
   installNixStep({
     extraConf:
       'extra-substituters = https://cache.nixos.org\nextra-trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=',
   }),
+  // Copied right after Nix installation so retry-wrapped commands have a stable helper path.
   prepareCiScriptsStep,
   cachixCliBuildStep,
-  (() => {
-    const base = cachixStep({ name: 'livestore' })
-    return { ...base, with: { ...base.with, skipPush: true } }
-  })(),
-  restoreMegarepoStoreStep(),
-  withNixSetupRetry(stableStoreSyncStep),
-  saveMegarepoStoreStep(),
+  cachixStep({ name: 'livestore' }),
   preparePinnedDevenvStep,
   pnpmStateSetupStep,
-  withNixRetry(validateNixStoreStep),
+  resolveDevenvStep,
 ] as const
 
 /**
- * Full setup steps for livestore CI jobs (includes checkout).
+ * Full setup steps for LiveStore CI jobs (includes checkout).
  * Use livestoreSetupStepsAfterCheckout if you need a custom checkout step.
  */
 export const livestoreSetupSteps = [checkoutStep(), ...livestoreSetupStepsAfterCheckout] as const
-
-/** Source-policy job; effect-utils follows the published Effect 4.1 line. */
-export const livestoreDefaultRefPolicyJob = defaultRefPolicyCheckJob({
-  runsOn: namespaceRunner('${{ github.run_id }}'),
-  firstPartyOwners: ['overengineeringstudio'],
-  normalizeGitBranchRefs: true,
-  verifyReachable: true,
-})
 
 /**
  * OTEL configuration step for Grafana Cloud.

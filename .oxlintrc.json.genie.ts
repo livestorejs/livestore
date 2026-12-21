@@ -1,4 +1,42 @@
-import { baseOxlintCategories, baseOxlintIgnorePatterns, baseOxlintPlugins, oxlintConfig } from './genie/repo.ts'
+import { oxlintConfig } from './genie/lib/config-files.ts'
+
+/** Lint baseline shared with the overengineeringstudio repos (formerly from effect-utils). */
+const baseOxlintPlugins = ['import', 'typescript', 'unicorn', 'oxc', 'react'] as const
+
+const baseOxlintCategories = {
+  correctness: 'error',
+  suspicious: 'warn',
+  pedantic: 'off',
+  perf: 'warn',
+  style: 'off',
+  restriction: 'off',
+} as const
+
+/** Dependency, build, cache and tool-output directories. */
+const baseOxlintIgnorePatterns = [
+  '**/node_modules/**',
+  '**/.pnpm/**',
+  '**/.pnpm-store/**',
+  '**/dist/**',
+  '**/build/**',
+  '**/out/**',
+  '**/.wrangler/**',
+  '**/.vercel/**',
+  '**/.netlify/**',
+  '**/.astro/**',
+  '**/.nitro/**',
+  '**/.tanstack/**',
+  '**/.devenv/**',
+  '**/tmp/**',
+  '**/playwright-report/**',
+  '**/test-results/**',
+  '**/nix/**',
+  '**/wip/**',
+  '**/.vite/**',
+  '**/patches/**',
+  '**/.cache/**',
+  '**/.turbo/**',
+] as const
 
 /**
  * LiveStore oxlint configuration (Phase 1 — permissive).

@@ -1,5 +1,4 @@
-import { jsonArtifact } from '#mr/effect-utils/packages/@overeng/genie/src/runtime/json-artifact/mod.ts'
-
+import { jsonArtifact } from '../genie/lib/core.ts'
 import { changesetsIgnoredPackageJsonNames, publishableLivestorePackageJsonNames } from '../genie/release-topology.ts'
 
 export default jsonArtifact({

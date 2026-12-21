@@ -2,7 +2,10 @@
 
 Status: accepted (original ADR predates the intent layer; moved from
 `context/repo-architecture/decisions/` on 2026-07-15 during the intent-layer
-restructuring; IDs referenced here now live under `LS.DEL-*`).
+restructuring; IDs referenced here now live under `LS.DEL-*`). Amended
+2026-12-21: megarepo was replaced — contrib pins core as a git submodule and
+core records no contrib revision
+([composition decision 0002](../01-composition/.decisions/0002-self-owned-tooling.md)).
 
 This ADR records the durable decisions behind the LiveStore core/contrib
 repository architecture.

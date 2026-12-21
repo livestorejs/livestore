@@ -1,6 +1,7 @@
 # 0001 — Consume shared tooling as Nix-built binaries, not workspace packages
 
-Status: accepted (2026-07-27, confirmed with the maintainer during the design
+Status: superseded by [0002](./0002-self-owned-tooling.md) on 2026-12-21.
+Originally accepted (2026-07-27, confirmed with the maintainer during the design
 interview that produced this record). Evidence: a clean clone of this branch with
 no `repos/` present ran `pnpm install` (exit 0), `tsgo --build tsconfig.json`
 (exit 0, no errors), and one unit-lane project,

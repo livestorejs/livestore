@@ -1,14 +1,7 @@
-import {
-  bashShellDefaults,
-  defaultActionlintConfig,
-  githubWorkflow,
-  livestoreDefaultRefPolicyJob,
-  livestoreSetupSteps,
-} from '../../genie/repo.ts'
+import { bashShellDefaults, githubWorkflow, livestoreSetupSteps } from '../../genie/repo.ts'
 
 export default githubWorkflow({
   name: 'DevTools artifact manifest',
-  actionlint: defaultActionlintConfig,
 
   on: {
     pull_request: {
@@ -77,7 +70,6 @@ export default githubWorkflow({
   },
 
   jobs: {
-    'source-policy': livestoreDefaultRefPolicyJob,
     'update-manifest-pr': {
       'runs-on': 'ubuntu-latest',
       defaults: bashShellDefaults,
