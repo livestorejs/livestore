@@ -1,3 +1,3 @@
-import { ciWorkflowSupportFiles } from '#mr/effect-utils/genie/ci-workflow.ts'
+import { textFileArtifact } from '../../genie/lib/core.ts'
 
-export default ciWorkflowSupportFiles.prSnapshotArtifactTest.output
+export default textFileArtifact(new URL('../../genie/templates/pr-snapshot-artifact.test.mjs', import.meta.url))

@@ -47,7 +47,6 @@
 **/tsconfig*.json @schickling @bohdanbirdie
 **/tsconfig*.ts @schickling @bohdanbirdie
 /pnpm* @schickling @bohdanbirdie
-/megarepo.* @schickling @bohdanbirdie
 **/.npmrc @schickling @bohdanbirdie
 **/.env* @schickling @bohdanbirdie
 **/secrets/ @schickling @bohdanbirdie

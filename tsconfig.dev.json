@@ -32,6 +32,9 @@
       "path": "./scripts"
     },
     {
+      "path": "./genie"
+    },
+    {
       "path": "./examples/cloudflare-todomvc"
     },
     {

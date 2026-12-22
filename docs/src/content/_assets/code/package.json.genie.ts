@@ -50,9 +50,6 @@ const runtimeDeps = catalog.compose({
   devDependencies: {
     external: catalog.pick('@types/node', '@types/react', '@types/react-dom'),
   },
-  gvsTypeExtensions: {
-    'react-error-boundary': catalog.pick('@types/react', '@types/react-dom'),
-  },
   mode: 'install',
 })
 

@@ -658,6 +658,7 @@ in
       # while CI fails. Nix formatting gets the fixing variant; the rest are check-only.
       after = [
         "lint:fix"
+        "genie:run"
         "lint:check:madge"
         "lint:check:md-imports"
         "lint:nix:fix:format"

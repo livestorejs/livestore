@@ -95,12 +95,24 @@ in
         "lint:fix:format"
       ];
     };
+    # Generated config files (`*.genie.ts` -> target); the generator formats JSON/YAML with oxfmt.
+    "genie:run" = {
+      description = "Regenerate config files from their .genie.ts sources";
+      exec = sh "bun genie/generate.ts";
+      after = [ "pnpm:install" ];
+    };
+    "lint:check:genie" = {
+      description = "Check generated config files are up to date";
+      exec = sh "bun genie/generate.ts --check";
+      after = [ "pnpm:install" ];
+    };
     "lint:check" = {
-      description = "Run formatting and lint checks";
+      description = "Run formatting, lint and generated-file checks";
       exec = "true";
       after = [
         "lint:check:format"
         "lint:check:oxlint"
+        "lint:check:genie"
       ];
     };
     "lint:fix" = {

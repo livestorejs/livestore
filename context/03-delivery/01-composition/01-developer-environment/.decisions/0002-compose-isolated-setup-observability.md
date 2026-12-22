@@ -1,6 +1,6 @@
 # 0002 — Compose isolated setup observability from Effect-utils
 
-Status: accepted (2026-07-27, user confirmation; trace evidence in
+Status: superseded on 2026-12-21 — the observability module was removed with effect-utils ([composition decision 0002](../../.decisions/0002-self-owned-tooling.md)). Originally: accepted (2026-07-27, user confirmation; trace evidence in
 [experiment 0001](../.experiments/0001-worktree-setup-and-trace.md))
 
 ## Context

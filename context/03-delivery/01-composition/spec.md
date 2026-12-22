@@ -9,7 +9,7 @@ Draft — the composition contract below is active.
 
 ## Scope
 
-Defines: repository topology, package ownership, megarepo/lock semantics,
+Defines: repository topology, package ownership, pinning semantics,
 dev-time dependency resolution, shared tooling/CI composition, docs-site
 composition, routing, history preservation. Does not define: release and
 publish-time mechanics ([../02-release/](../02-release/spec.md)) or artifact
@@ -23,23 +23,20 @@ core source of truth                          contrib source of truth
 
 packages/@livestore/*                         packages/@livestore/*
 docs/                                         examples/
-megarepo.lock                                 megarepo.lock
-  effect-utils  unpinned                        effect-utils  unpinned
-  effect        unpinned                        effect        unpinned
-  livestore-contrib unpinned                    livestore     pinned
-repos/                                        repos/
-  livestore-contrib -> store                    livestore -> store
+genie/   (generator + helpers)                repos/livestore  (git submodule, pinned)
+nix/     (devenv task modules, pnpm)
 ```
 
-The graph is intentionally asymmetric:
+The composition is one-way:
 
-| Edge            |  Pinning | Purpose                                          |
-| --------------- | -------: | ------------------------------------------------ |
-| contrib -> core |   pinned | deterministic contrib development and CI         |
-| core -> contrib | unpinned | docs build reads current contrib package sources |
+| Edge            | Pinning                  | Purpose                                     |
+| --------------- | ------------------------ | ------------------------------------------- |
+| contrib -> core | pinned (submodule)       | deterministic contrib development and CI    |
+| core -> contrib | none                     | core never records a contrib revision       |
 
-Core never needs to update contrib's core pin, and contrib never needs to
-bump core's unpinned contrib reference. This satisfies LS.DEL.COMP-R04–R06.
+Contrib bumps its core pin by updating the submodule; core never needs to
+change for that, and nothing in core pins contrib. This satisfies
+LS.DEL.COMP-R04–R06.
 
 ## Package Ownership
 
@@ -69,13 +66,13 @@ bump core's unpinned contrib reference. This satisfies LS.DEL.COMP-R04–R06.
 | `graphql`            | contrib | Optional integration                                      |
 | `cli`                | contrib | Scaffolding and MCP server                                |
 
-`@livestore/effect-playwright` is not part of either repository's final
-LiveStore package set; it belongs in `overengineeringstudio/effect-utils`.
+`@livestore/effect-playwright` is a private core test helper and not part of
+either repository's published package set.
 
 ## Development Dependency Resolution
 
-Contrib's root workspace includes both local contrib packages and
-materialized core packages:
+Contrib's root workspace includes both local contrib packages and the core
+packages from its `repos/livestore` submodule:
 
 ```yaml
 packages:
@@ -95,9 +92,9 @@ A contrib package can declare:
 }
 ```
 
-After `mr fetch --apply` and `pnpm install`, pnpm resolves those dependencies
-as `link:` entries into `repos/livestore/...`. The install must run against a
-writable materialized checkout because pnpm may write `node_modules` into
+After `git submodule update --init` and `pnpm install`, pnpm resolves those
+dependencies as `link:` entries into `repos/livestore/...`. The install must
+run against a writable checkout because pnpm may write `node_modules` into
 workspace package directories (LS.DEL.COMP-T02).
 
 The live root workspace disables injected workspace package snapshots:
@@ -112,72 +109,62 @@ Nix/FOD dependency preparation. The distinction prevents duplicate LiveStore
 package identities in the live TypeScript workspace (LS.DEL.COMP-R08) while
 preserving prepared dependency determinism. Live roots keep their dependency
 graphs and `node_modules/.pnpm` virtual stores root-local while reusing the
-host-user pnpm Store Cache defined by effect-utils' storage authority.
+host-user pnpm store.
 
 Publish-time rewriting of `workspace:*` to exact versions is
 [../02-release/](../02-release/spec.md)'s contract.
 
-## Shared Tooling Consumption
+## Tooling Ownership
 
-Core consumes effect-utils through two channels, and which one a mechanism uses
-is a contract, not a convenience (LS.DEL.COMP-R19, [decision 0001](./.decisions/0001-shared-tooling-consumption-channel.md)):
+Core owns its tooling and depends only on public inputs (LS.DEL.COMP-A01,
+LS.DEL.COMP-R19, [decision 0002](./.decisions/0002-self-owned-tooling.md)):
 
-| Channel          | Reaches core via                               | Examples                                                   |
-| ---------------- | ---------------------------------------------- | ---------------------------------------------------------- |
-| Nix-built binary | `inputs.effect-utils`, pinned by `devenv.lock` | `genie`, `effect-tsgo`, `megarepo`, `ci-tools`             |
-| Genie helper     | `#mr/effect-utils/...`, Genie's own resolver   | `oxlint-base`, `oxfmt-base`, `ci-workflow`, `jsonArtifact` |
+| Concern             | Source                                                             |
+| ------------------- | ------------------------------------------------------------------ |
+| System tools        | devenv over nixpkgs (`devenv.yaml`, pinned by `devenv.lock`)       |
+| pnpm                | `nix/pnpm.nix`, the exact `package.json#packageManager` version    |
+| oxlint, oxfmt, tsgo | root `devDependencies`, pinned by `pnpm-lock.yaml`                 |
+| Tasks               | `nix/devenv-modules/tasks/local/*.nix`                             |
+| Custom lint rules   | `scripts/oxlint/`                                                  |
+| Generated config    | `*.genie.ts` sources, rendered by `genie/generate.ts` (`genie/lib/`) |
 
-Core has no npm dependency on `@overeng/*`. A `repos/effect-utils/...` entry in
-`pnpm-workspace.yaml` would make `pnpm install` require `mr apply`, which is why
-a fresh clone installs and tests without materialization while regeneration
-still needs it.
+Generated outputs are committed. `dt genie:run` regenerates them and
+`lint:check:genie` fails CI when an output is stale.
 
-Core defines `ts:check` and `ts:build` locally in `devenv.nix`. Both run the
-pinned `effect-tsgo` compiler over `tsconfig.dev.json` after dependency
-installation and Genie generation; effect-utils supplies the compiler, not
-the repository's TypeScript task graph (LS.DEL.COMP-R18).
+Core defines `ts:check` and `ts:build` locally. Both run `@effect/tsgo` from
+the workspace over `tsconfig.dev.json` after dependency installation
+(LS.DEL.COMP-R18).
 
 ## Tooling Composition
 
-Contrib's generated files are composed from the same helper stack as core,
-but contrib owns its package and example membership locally. Core exports
-core package metadata and reusable generator helpers; it does not carry the
-final contrib package manifest.
+Contrib's generated files are composed from core's helpers, but contrib owns
+its package and example membership locally. Core exports core package
+metadata and reusable generator helpers; it does not carry the final contrib
+package manifest.
 
-| Surface           | Source of truth                                                       |
-| ----------------- | --------------------------------------------------------------------- |
-| devenv            | effect-utils modules, imported by contrib                             |
-| pnpm workspace    | contrib-local package/example manifest plus core/effect-utils helpers |
-| package manifests | contrib-local package manifest plus core/effect-utils helpers         |
-| tsconfig          | contrib-local workspace shape plus core/effect-utils helpers          |
-| oxlint/oxfmt      | effect-utils base config plus contrib-local ignores                   |
-| labels/settings   | effect-utils catalog plus contrib-local labels                        |
-| CI workflow       | effect-utils workflow builders plus core re-exported setup atoms      |
+| Surface           | Source of truth                                                 |
+| ----------------- | --------------------------------------------------------------- |
+| devenv            | core task modules from `repos/livestore/nix/`, imported by contrib |
+| pnpm workspace    | contrib-local package/example manifest plus core helpers        |
+| package manifests | contrib-local package manifest plus core helpers                |
+| tsconfig          | contrib-local workspace shape plus core helpers                 |
+| oxlint/oxfmt      | core base config plus contrib-local ignores                     |
+| labels/settings   | core label catalog plus contrib-local labels                    |
+| CI workflow       | core workflow helpers and setup atoms                           |
 
-Contrib's `genie/repo.ts` imports core helpers by relative path:
+Contrib's `genie/repo.ts` imports core helpers by relative path
+(LS.DEL.COMP-A03):
 
 ```ts
 export * from '../repos/livestore/genie/repo.ts'
 ```
 
-It does not import `#mr/livestore/...`; that resolver form is scoped to the
-file's own megarepo root and fails for nested cross-repo composition
-(LS.DEL.COMP-A03).
-
 Contrib CI composes setup atoms with contrib-specific identifiers
-(LS.DEL.COMP-R11):
-
-```ts
-installNixStep(...)
-applyMegarepoLockStep(...)
-pnpmStateSetupStep
-cachixStep({ name: 'livestore-contrib', ... })
-```
-
-It does not reuse `livestoreSetupSteps` wholesale because that composite
-carries core-specific cache names. pnpm state is job-local, and dependency
-preparation always runs `pnpm:install`; Actions-cache pnpm state is not restored
-or saved.
+(LS.DEL.COMP-R11), for example `cachixStep({ name: 'livestore-contrib', ... })`,
+and checks out the submodule with the repository. It does not reuse core's
+setup composite wholesale because that carries core-specific cache names.
+pnpm state is job-local, and dependency preparation always runs
+`pnpm:install`.
 
 ### CI Run Supersession
 
@@ -200,12 +187,13 @@ LS.DEL.COMP-R18 while the child owns the operational contract and evidence.
 
 ## Docs Site Composition
 
-Core owns `docs.livestore.dev` (LS.DEL.COMP-R13). The docs build
-materializes contrib before reading contrib package source
-(LS.DEL.COMP-R15):
+Core owns `docs.livestore.dev` (LS.DEL.COMP-R13). Today the docs build reads
+no contrib source: contrib packages appear as hand-maintained docs content and
+example data. When it starts reading contrib TypeDoc entry points, it fetches
+contrib's default branch first (LS.DEL.COMP-R05, LS.DEL.COMP-R15):
 
 ```bash
-mr fetch --only livestore-contrib --apply
+git clone --depth 1 https://github.com/livestorejs/livestore-contrib repos/livestore-contrib
 ```
 
 TypeDoc entry points can then include both core and contrib paths:
