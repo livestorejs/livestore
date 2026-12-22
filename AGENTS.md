@@ -86,7 +86,7 @@ Use GitHub issues or an issue checklist for non-trivial work.
 
 ### Development Workflow
 
-- Run the full test suite before pushing: `devenv tasks run test:run`
+- Run the tests before pushing: `devenv tasks run test:unit` and the `test:integration:*` tasks for the parts you changed
 - Ensure TypeScript compilation passes: `devenv tasks run ts:check`
 - Use `devenv tasks run lint:full:fix` to automatically fix formatting issues
 
