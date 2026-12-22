@@ -1,5 +1,0 @@
-members {
-    effect-utils "overengineeringstudio/effect-utils#published"
-    effect "effect-ts/effect"
-    livestore-contrib "livestorejs/livestore-contrib"
-}

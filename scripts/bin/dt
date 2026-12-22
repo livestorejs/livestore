@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# `dt <task>…` is shorthand for `devenv tasks run <task>…`, as used throughout the docs.
+exec devenv tasks run "$@"

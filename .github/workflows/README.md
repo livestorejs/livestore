@@ -1,8 +1,10 @@
 # GitHub Workflows
 
 Most workflow YAML files in this directory are generated from sibling
-`.genie.ts` files. Edit the `.genie.ts` source and run `genie`; do not edit the
-generated YAML directly. `sync-docs.yml` is currently handwritten.
+`.genie.ts` files. Until the in-repo generator lands (see
+`context/03-delivery/01-composition/.delta/DELTA-001-effect-utils-unavailable.md`),
+change the `.genie.ts` source and the generated YAML together.
+`sync-docs.yml` is currently handwritten.
 
 ## `ci.yml`
 
@@ -245,9 +247,8 @@ reserve no capacity and apply independently to Linux and macOS pools.
 LiveStore's `namespaceRunner` helper defaults to delivery priority 3. Required
 checks and their prerequisites, main verification, release orchestration,
 docs/examples builds and deployments, and DevTools artifact verification use
-that default. The optional `perf-test` and independent `publish-nix-cache`
-jobs use background priority 6. Neither supplies a
-required check or a prerequisite for delivery jobs. The source-policy job keeps
+that default. The optional `perf-test` job uses background priority 6. It
+supplies no required check or a prerequisite for delivery jobs. The source-policy job keeps
 priority 3 wherever it is reused, including release and deployment workflows.
 A scheduled verification job retains delivery priority; its trigger alone does
 not make it background work. GitHub-hosted runners do not consume Namespace
