@@ -16,8 +16,8 @@ conventions (`AGENTS.md`) and
   `<username>/<kind>/<short-desc>` in kebab-case (e.g.
   `jane/fix/memory-leak`).
 - **LS.CONTRIB.COLLAB-R02 Green gates before commit:** Changes pass lint and
-  type checks before commit (`dt lint:full:fix`, `dt ts:check`); the full
-  test suite passes before push (`dt test:run`).
+  type checks before commit (`dt lint:full:fix`, `dt ts:check`); `dt test:unit`
+  and the `dt test:integration:*` tasks for the changed parts pass before push.
 - **LS.CONTRIB.COLLAB-R03 Changelog discipline:** Every user-facing change
   lands in the upcoming section of `CHANGELOG.md`; each user-facing bullet
   links at least one GitHub issue or PR; no placeholder links.
