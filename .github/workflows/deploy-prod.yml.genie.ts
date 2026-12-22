@@ -15,9 +15,7 @@
  */
 import {
   bashShellDefaults,
-  defaultActionlintConfig,
   githubWorkflow,
-  livestoreDefaultRefPolicyJob,
   livestoreSetupSteps,
   nixDiagnosticsArtifactStep,
   otelSetupStep,
@@ -58,7 +56,6 @@ fi`,
 
 export default githubWorkflow({
   name: 'Deploy production',
-  actionlint: defaultActionlintConfig,
 
   on: {
     /**
@@ -89,8 +86,6 @@ export default githubWorkflow({
   },
 
   jobs: {
-    'source-policy': livestoreDefaultRefPolicyJob,
-
     /**
      * Docs prod deploy — phase-split single job.
      *

@@ -12,7 +12,7 @@ contract for setup work. It refines the broader tooling-composition outcome in
   remain explicit developer and CI gates. `refines: LS.DEL.COMP-R18`
 - **LS.DEL.COMP.DEV-R02 Two supported setups:** A fresh exclusive checkout must
   offer both Minimal Setup for the common TypeScript-heavy contribution path
-  without Nix, devenv, or megarepo tooling and Full Setup (Nix + devenv) for
+  without Nix or devenv and Full Setup (Nix + devenv) for
   repository-wide maintenance. Full Setup (Nix + devenv) remains the holistic authority for
   runtime, build, development dependencies, and final CI parity.
   `refines: LS.DEL.COMP-R18`
@@ -28,7 +28,7 @@ contract for setup work. It refines the broader tooling-composition outcome in
   Full Setup (Nix + devenv) rather than silently weakening those checks. `refines: LS.DEL.COMP-R18`
 - **LS.DEL.COMP.DEV-R05 Independent cold-start gate:** Pull-request validation
   must exercise Minimal Setup from a stock hosted environment without
-  first preparing Nix, devenv, or megarepo state. `refines: LS.DEL.COMP-R18`
+  first preparing Nix or devenv state. `refines: LS.DEL.COMP-R18`
 - **LS.DEL.COMP.DEV-R06 Interactive checkout ownership:** The Minimal Setup
   interactive environment must bind one exclusive checkout, preserve the
   caller's numeric ownership when the caller supplies `LOCAL_UID` and

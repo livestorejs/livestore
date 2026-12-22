@@ -59,11 +59,11 @@ substrate, perf, and the DevTools browser cell. The `misc` and `todomvc` browser
 cells and the `mono test integration all` aggregate are not covered — see
 [.delta/DELTA-003-integration-lane-unpoliced.md](./.delta/DELTA-003-integration-lane-unpoliced.md).
 
-What a quarantine _means_ is not defined here. `ci-tools quarantine` owns the
-entry schema, the expiry rule, and the announcement, so every repo with a ledger
-gets the same semantics; this repo declares only which targets are quarantined
-(LS.DEL.COMP-R19 and
-[../../../03-delivery/01-composition/.decisions/0001-shared-tooling-consumption-channel.md](../../../03-delivery/01-composition/.decisions/0001-shared-tooling-consumption-channel.md)).
+What a quarantine _means_ lives next to the ledger: `test-policy.ts` defines
+the entry schema, the expiry rule (checked by the unit lane, so an expired
+entry fails CI until it is renewed or removed), and the announcement (a
+`::warning::` annotation plus a job-summary line naming the entry's reason and
+issue).
 
 | Policy             | Effect on the job                                           |
 | ------------------ | ----------------------------------------------------------- |
@@ -74,9 +74,7 @@ gets the same semantics; this repo declares only which targets are quarantined
 cannot be expressed without a checked-in record of its target, reason, tracking
 issue, and expiry date. When the ledger is empty the quarantine constructor is
 uninhabited and the type checker rejects any such attempt. The ledger is
-TypeScript for exactly that reason; `scripts/src/generated/quarantine-ledger.json`
-is generated from it for the CLI, and `lint:check:genie` catches drift between
-the two.
+TypeScript for exactly that reason.
 
 The policy governs whole invocations, not individual tests, and it is opt-in.
 `it.skip`, `test.todo`, an `exclude` glob, piping `Effect.ignore` onto the

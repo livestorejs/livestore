@@ -34,33 +34,10 @@
         "type": "github"
       }
     },
-    "nixpkgs_2": {
-      "locked": {
-        "lastModified": 1767313136,
-        "narHash": "sha256-16KkgfdYqjaeRGBaYsNrhPRRENs0qzkQVUooNHtoy2w=",
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "ac62194c3917d5f474c1a844b6fd6da2db95077d",
-        "type": "github"
-      },
-      "original": {
-        "owner": "NixOS",
-        "ref": "nixos-25.05",
-        "repo": "nixpkgs",
-        "type": "github"
-      }
-    },
     "root": {
       "inputs": {
-        "flake-utils": [
-          "workspace",
-          "flake-utils"
-        ],
-        "nixpkgs": [
-          "workspace",
-          "nixpkgs"
-        ],
-        "workspace": "workspace"
+        "flake-utils": "flake-utils",
+        "nixpkgs": "nixpkgs"
       }
     },
     "systems": {
@@ -75,67 +52,6 @@
       "original": {
         "owner": "nix-systems",
         "repo": "default",
-        "type": "github"
-      }
-    },
-    "tsgo": {
-      "inputs": {
-        "nixpkgs": "nixpkgs_2",
-        "nixpkgsUnstable": [
-          "workspace",
-          "nixpkgs"
-        ],
-        "typescript-src": "typescript-src"
-      },
-      "locked": {
-        "lastModified": 1790073243,
-        "narHash": "sha256-iMBIU1NIatc0na3Hnd0oqr9bgKtDrcRh9KclGRL6Avs=",
-        "owner": "Effect-TS",
-        "repo": "tsgo",
-        "rev": "d6758e71e59ef0ec1eac3111392480b23f5b527f",
-        "type": "github"
-      },
-      "original": {
-        "owner": "Effect-TS",
-        "repo": "tsgo",
-        "type": "github"
-      }
-    },
-    "typescript-src": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1789827226,
-        "narHash": "sha256-w4kB6wcoWeG8o/JXS0OijDvMWFPHWBri+C9KCzIvhZ8=",
-        "owner": "microsoft",
-        "repo": "TypeScript",
-        "rev": "f29aeb9f825d96feea27841f3f7342dbf0df68a8",
-        "type": "github"
-      },
-      "original": {
-        "owner": "microsoft",
-        "repo": "TypeScript",
-        "rev": "f29aeb9f825d96feea27841f3f7342dbf0df68a8",
-        "type": "github"
-      }
-    },
-    "workspace": {
-      "inputs": {
-        "flake-utils": "flake-utils",
-        "nixpkgs": "nixpkgs",
-        "tsgo": "tsgo"
-      },
-      "locked": {
-        "lastModified": 1795538962,
-        "narHash": "sha256-6MjOJWqlhzJbMHz7fUfvixRjl64vK5iX9TpdhzNCBME=",
-        "owner": "overengineeringstudio",
-        "repo": "effect-utils",
-        "rev": "8555fd851525d6fc228563a32739568f24ee18ec",
-        "type": "github"
-      },
-      "original": {
-        "owner": "overengineeringstudio",
-        "ref": "published",
-        "repo": "effect-utils",
         "type": "github"
       }
     }

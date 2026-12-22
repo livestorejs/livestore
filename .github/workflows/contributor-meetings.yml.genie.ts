@@ -1,4 +1,4 @@
-import { bashShellDefaults, defaultActionlintConfig, githubWorkflow } from '../../genie/repo.ts'
+import { bashShellDefaults, githubWorkflow } from '../../genie/repo.ts'
 
 const paths = [
   'context/05-contributing/02-community/meeting-schedule.json',
@@ -28,7 +28,6 @@ const setup = [
 
 export default githubWorkflow({
   name: 'Contributor meetings',
-  actionlint: defaultActionlintConfig,
   on: {
     pull_request: { paths },
     push: { branches: ['main'], paths },

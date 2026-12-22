@@ -9,12 +9,11 @@
 # - No regression risk: mono logic unchanged
 # - Incremental migration: Can gradually move logic from mono to dt
 {
-  inputs,
   pkgs,
   ...
 }:
 let
-  pnpm = "${inputs.effect-utils.lib.mkPnpm { inherit pkgs; }}/bin/pnpm";
+  pnpm = "${import ../../../pnpm.nix { inherit pkgs; }}/bin/pnpm";
 
   # Each docs surface owns its own Mixedbread vector store, so a surface only
   # ever searches content it actually serves: `dev` tracks `main`, `prod` tracks
@@ -640,26 +639,15 @@ in
     };
 
     "lint:full" = {
-      description = "Run full lint checks (lint:check + madge + markdown imports + nix + quarantine ledger)";
-      # CI invokes `lint:full:with-megarepo-check` and never `check:quick`/`check:all`, so a
-      # check reachable only through the `check` aggregate does not actually gate anything.
-      # Both entries below are here for that reason, not just for grouping.
+      description = "Run full lint checks (lint:check + madge + markdown imports + nix)";
+      # CI invokes `lint:full` and never `check:quick`/`check:all`, so a check reachable
+      # only through the `check` aggregate does not actually gate anything.
       after = [
         "lint:check"
         "lint:check:madge"
         "lint:check:md-imports"
         # nixfmt + deadnix. Without this the repo's Nix formatting has no CI gate.
         "lint:nix"
-        # An expired quarantine would otherwise stay green indefinitely.
-        "quarantine:check"
-      ];
-    };
-
-    "lint:full:with-megarepo-check" = {
-      description = "Run full lint checks plus megarepo consistency";
-      after = [
-        "lint:full"
-        "mr:check"
       ];
     };
 
@@ -670,11 +658,11 @@ in
       # while CI fails. Nix formatting gets the fixing variant; the rest are check-only.
       after = [
         "lint:fix"
+        "genie:run"
         "lint:check:madge"
         "lint:check:md-imports"
         "lint:nix:fix:format"
         "lint:nix:deadcode"
-        "quarantine:check"
       ];
     };
   };

@@ -1,8 +1,9 @@
 # GitHub Workflows
 
-Most workflow YAML files in this directory are generated from sibling
-`.genie.ts` files. Edit the `.genie.ts` source and run `genie`; do not edit the
-generated YAML directly. `sync-docs.yml` is currently handwritten.
+Every workflow YAML file in this directory is generated from its sibling
+`.genie.ts` file. Edit the `.genie.ts` source, then run `dt genie:run` to
+regenerate the YAML (the generator lives in `genie/generate.ts`). CI checks that
+the committed YAML is up to date (`lint:check:genie`, part of `lint:full`).
 
 ## `ci.yml`
 
@@ -245,15 +246,13 @@ reserve no capacity and apply independently to Linux and macOS pools.
 LiveStore's `namespaceRunner` helper defaults to delivery priority 3. Required
 checks and their prerequisites, main verification, release orchestration,
 docs/examples builds and deployments, and DevTools artifact verification use
-that default. The optional `perf-test` and independent `publish-nix-cache`
-jobs use background priority 6. Neither supplies a
-required check or a prerequisite for delivery jobs. The source-policy job keeps
-priority 3 wherever it is reused, including release and deployment workflows.
+that default. The optional `perf-test` job uses background priority 6. It
+supplies no required check or a prerequisite for delivery jobs.
 A scheduled verification job retains delivery priority; its trigger alone does
 not make it background work. GitHub-hosted runners do not consume Namespace
 capacity and retain their existing routing.
 
-The helper delegates runner labels to effect-utils with `privileged: 'trusted'`.
+The helper builds the runner label in `genie/lib/ci-steps.ts`.
 Linux jobs from trusted events and same-repository pull requests request
 `container.privileged=true` so Nix's strict sandbox can create kernel namespaces.
 Fork pull requests do not receive privileged containers. Nix sandboxing remains

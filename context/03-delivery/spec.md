@@ -34,7 +34,7 @@ which package — and everything that follows from that split — is
 
 | Child | Owns |
 | --- | --- |
-| [01-composition](./01-composition/spec.md) | Repository topology, package ownership, megarepo/lock semantics, dev-time dependency resolution, shared tooling/CI composition, docs-site composition, routing, history preservation |
+| [01-composition](./01-composition/spec.md) | Repository topology, package ownership, pinning semantics, dev-time dependency resolution, shared tooling/CI composition, docs-site composition, routing, history preservation |
 | [02-release](./02-release/spec.md) | Versioning, publish flow, lockstep core→contrib releases, publish-time dependency rewriting, dependency-update policy |
 | [03-artifacts](./03-artifacts/spec.md) | DevTools artifact release contract, wa-sqlite vendoring |
 | [04-infrastructure](./04-infrastructure/spec.md) | Provider accounts, declared infrastructure state, credential handling at rest |

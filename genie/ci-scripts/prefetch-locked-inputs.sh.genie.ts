@@ -1,3 +1,3 @@
-import { ciWorkflowSupportFiles } from '#mr/effect-utils/genie/ci-workflow/support-files.ts'
+import { textFileArtifact } from '../lib/core.ts'
 
-export default ciWorkflowSupportFiles.prefetchLockedInputs.output
+export default textFileArtifact(new URL('../templates/prefetch-locked-inputs.sh', import.meta.url))

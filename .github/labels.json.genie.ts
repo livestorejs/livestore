@@ -1,11 +1,114 @@
-import {
-  commonLabels,
-  deprecatedDefaults,
-  githubLabels,
-  type LabelDef,
-  legacyMigrations,
-  mqDeprecated,
-} from '#mr/effect-utils/genie/external.ts'
+import { githubLabels, type LabelDef } from '../genie/lib/config-files.ts'
+
+/**
+ * Cross-cutting label axes (`type:*`, `state:*`, `origin:*` and the shared `area:*` baseline),
+ * formerly shared from effect-utils; kept identical so the taxonomy stays aligned across repos.
+ */
+const commonLabels: readonly LabelDef[] = [
+  { name: 'type:epic', color: '8250df', description: 'Large tracking issue with child tasks · Set: manual' },
+  { name: 'type:rca', color: '5319e7', description: 'Root-cause analysis or investigation record · Set: manual' },
+  { name: 'type:bug', color: 'd73a4a', description: 'Something broken or a regression · Set: manual' },
+  { name: 'type:feature', color: '0e8a16', description: 'New user-visible or system capability · Set: manual' },
+  { name: 'type:chore', color: 'bfd4e2', description: 'Maintenance, cleanup, dependencies, or CI · Set: manual' },
+  { name: 'type:refactor', color: 'c5def5', description: 'Behavior-preserving code restructuring · Set: manual' },
+  {
+    name: 'type:task',
+    color: 'cdc5e2',
+    description: 'Scoped implementation/follow-up work (not bug/feature/docs/incident/RCA/epic) · Set: manual',
+  },
+  {
+    name: 'type:agent-tooling',
+    color: '1f8fb8',
+    description: 'Agent, automation, AI workflow, or developer-agent tooling · Set: manual',
+  },
+  { name: 'type:docs', color: '0075ca', description: 'Documentation-only change or documentation task · Set: manual' },
+  {
+    name: 'type:incident',
+    color: 'b60205',
+    description: 'Live or recent operational incident · Set: manual or andon CLI',
+  },
+  { name: 'state:triage', color: '6e7781', description: 'Needs classification or owner decision · Set: manual' },
+  {
+    name: 'state:blocked',
+    color: '6e7781',
+    description: 'Blocked on an external dependency or decision · Set: manual',
+  },
+  {
+    name: 'state:needs-research',
+    color: '6e7781',
+    description: 'Needs research / investigation before scope or approach is clear · Set: manual',
+  },
+  { name: 'state:declined', color: '6e7781', description: 'Reviewed and declined; will not be acted on · Set: manual' },
+  {
+    name: 'state:duplicate',
+    color: '6e7781',
+    description: 'Duplicate of an existing item; tracked elsewhere · Set: manual',
+  },
+  {
+    name: 'origin:agent',
+    color: '6f42c1',
+    description: 'Filed or primarily produced by an AI agent · Set: AI agent or manual',
+  },
+  { name: 'origin:janitor', color: '6f42c1', description: 'Filed by janitor automation · Set: janitor-cli' },
+  { name: 'area:nix', color: '1d76db', description: 'Nix flakes, derivations, FOD hashes, builders · Set: manual' },
+  {
+    name: 'area:typescript',
+    color: '1d76db',
+    description: 'TypeScript code, tsconfig, and type definitions · Set: manual',
+  },
+  { name: 'area:ci', color: '1d76db', description: 'CI workflows, runners, and pipeline configuration · Set: manual' },
+  { name: 'area:storybook', color: '1d76db', description: 'Storybook configuration and stories · Set: manual' },
+  { name: 'area:effect', color: '1d76db', description: 'Effect framework usage · Set: manual' },
+  {
+    name: 'area:devenv',
+    color: '1d76db',
+    description: 'devenv tasks, inputs, and environment configuration · Set: manual',
+  },
+  { name: 'area:tooling', color: '1d76db', description: 'Developer tooling, scripts, and utilities · Set: manual' },
+  { name: 'area:megarepo', color: '1d76db', description: 'megarepo CLI and conventions · Set: manual' },
+  {
+    name: 'ci:publish-snapshot',
+    color: '0e8a16',
+    description: 'Trust this fork PR branch for snapshot publishing · Set: manual',
+  },
+]
+
+/** GitHub's default labels, replaced by the axes above. */
+const deprecatedDefaults = [
+  'bug',
+  'documentation',
+  'duplicate',
+  'enhancement',
+  'invalid',
+  'question',
+  'wontfix',
+] as const
+
+/** Vestigial `mq:*` merge-queue labels. */
+const mqDeprecated = [
+  'mq:enrolled',
+  'mq:merge-held',
+  'mq:blocked',
+  'mq:needs-agent',
+  'mq:agent-active',
+  'mq:needs-human',
+  'mq:ci-admitted',
+  'mq:queue-head',
+  'mq:status',
+  'mq:priority-0',
+  'mq:priority-1',
+  'mq:priority-10',
+  'mq:priority-20',
+  'mq:priority-30',
+  'mq:priority-100',
+] as const
+
+/** Issues on GitHub's default labels move to their `type:*` replacement. */
+const legacyMigrations = [
+  { from: 'bug', to: 'type:bug' },
+  { from: 'enhancement', to: 'type:feature' },
+  { from: 'documentation', to: 'type:docs' },
+] as const
 
 /**
  * Core-local `area:*` / domain labels for livestore. The cross-cutting axes

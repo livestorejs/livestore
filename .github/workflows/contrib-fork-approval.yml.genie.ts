@@ -2,14 +2,13 @@
  * Temporary one-off for livestore-contrib until GitHub IaC P4 enrolls contrib.
  * Requires App 4312996 installed on livestore-contrib.
  */
-import { bashShellDefaults, defaultActionlintConfig, githubWorkflow } from '../../genie/repo.ts'
+import { bashShellDefaults, githubWorkflow } from '../../genie/repo.ts'
 
 const RECONCILE_APP_ID = '4312996'
 const FORK_PR_APPROVAL_POLICY = 'all_external_contributors'
 
 export default githubWorkflow({
   name: 'Contrib fork approval',
-  actionlint: defaultActionlintConfig,
   on: { workflow_dispatch: {} },
   permissions: {},
   jobs: {

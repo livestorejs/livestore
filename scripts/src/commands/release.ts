@@ -10,6 +10,7 @@ import { Cli } from '@livestore/utils/node'
 
 import { appendGithubSummaryMarkdown, formatMarkdownTable } from '../shared/misc.ts'
 import { runNpmPublish, submitNpmPackage, verifyNpmPackageVisibility } from '../shared/npm-publish.ts'
+import { withReleaseVersionStamp } from '../shared/release-version-stamp.ts'
 
 export type ReleaseSnapshotOptions = {
   readonly cwd: string
@@ -403,19 +404,6 @@ const formatReleaseSummaryMarkdown = ({
     emptyMessage: '_No packages matched the release filter._',
   })
 
-const restoreGeneratedReleaseFiles = (cwd: string) =>
-  Effect.gen(function* () {
-    /** Restore original dev versions (read-only) and verify files are in sync. */
-    yield* cmd('DT_PASSTHROUGH=1 DEVENV_TASK_PASSTHROUGH=1 genie', { shell: true }).pipe(
-      Effect.provide(CurrentWorkingDirectory.fromPath(cwd)),
-    )
-    yield* cmd('DT_PASSTHROUGH=1 DEVENV_TASK_PASSTHROUGH=1 genie --check', { shell: true }).pipe(
-      Effect.provide(CurrentWorkingDirectory.fromPath(cwd)),
-    )
-  }).pipe(
-    Effect.catch((error) => Effect.logWarning(`Failed to restore generated release files: ${toErrorMessage(error)}`)),
-  )
-
 const packPackageForPublish = ({ cwd, pkg, version }: { cwd: string; pkg: string; version: string }) =>
   Effect.gen(function* () {
     const fsEffect = yield* FileSystem.FileSystem
@@ -464,15 +452,6 @@ const publishReleasePackages = ({
   tscBin: string
 }) =>
   Effect.gen(function* () {
-    /**
-     * Regenerate all genie-managed files with the release version (writable for pnpm publish).
-     * TODO: Replace CLI invocations with genie SDK once skipValidation is available
-     * (https://github.com/overengineeringstudio/effect-utils/issues/196)
-     */
-    yield* cmd(`DT_PASSTHROUGH=1 DEVENV_TASK_PASSTHROUGH=1 LIVESTORE_RELEASE_VERSION=${version} genie --writeable`, {
-      shell: true,
-    }).pipe(Effect.provide(CurrentWorkingDirectory.fromPath(cwd)))
-
     yield* rewriteSnapshotInternalDependencyRanges({ cwd, snapshotPackages: packages, snapshotVersion: version })
 
     /** Rebuild TypeScript so dist/ picks up the release version from package.json (emit-only, type checking is separate). */
@@ -542,7 +521,7 @@ const publishReleasePackages = ({
         })
       }
     }
-  }).pipe(Effect.ensuring(restoreGeneratedReleaseFiles(cwd)))
+  }).pipe((effect) => withReleaseVersionStamp({ cwd, version }, effect))
 
 export const releasePlanCommand = Cli.Command.make(
   'plan',
@@ -686,9 +665,6 @@ const packReleasePackages = Effect.fn('release.packReleasePackages')(function* (
   tscBin: string
 }) {
   const tarballs = yield* Effect.gen(function* () {
-    yield* cmd(`DT_PASSTHROUGH=1 DEVENV_TASK_PASSTHROUGH=1 LIVESTORE_RELEASE_VERSION=${version} genie --writeable`, {
-      shell: true,
-    }).pipe(Effect.provide(CurrentWorkingDirectory.fromPath(cwd)))
     yield* rewriteSnapshotInternalDependencyRanges({ cwd, snapshotPackages: packages, snapshotVersion: version })
     yield* cmd(`DT_PASSTHROUGH=1 DEVENV_TASK_PASSTHROUGH=1 ${tscBin} --build tsconfig.dev.json --noCheck`, {
       shell: true,
@@ -697,7 +673,7 @@ const packReleasePackages = Effect.fn('release.packReleasePackages')(function* (
     return yield* Effect.forEach(packages, (pkg) => packPackageForPublish({ cwd, pkg, version }), {
       concurrency: 1,
     })
-  }).pipe(Effect.ensuring(restoreGeneratedReleaseFiles(cwd)))
+  }).pipe((effect) => withReleaseVersionStamp({ cwd, version }, effect))
 
   yield* Effect.tryPromise({
     try: async () => {

@@ -1,11 +1,8 @@
-import { prSnapshotForeignEventGuard, prSnapshotReleaseJobs } from '#mr/effect-utils/genie/ci-workflow.ts'
-
+import { prSnapshotReleaseJobs } from '../../genie/lib/pr-snapshot.ts'
 import { prSnapshotAttestationPredicateType, releaseTopologyPath } from '../../genie/pr-snapshot-paths.ts'
 import {
   bashShellDefaults,
-  defaultActionlintConfig,
   githubWorkflow,
-  livestoreDefaultRefPolicyJob,
   livestoreSetupSteps,
   runDevenvTasksBefore,
   nixDiagnosticsArtifactStep,
@@ -61,7 +58,6 @@ const RELEASE_HEAD_SHA = '${{ github.event.workflow_run.head_sha || github.sha }
 
 export default githubWorkflow({
   name: 'Release',
-  actionlint: defaultActionlintConfig,
 
   on: {
     workflow_dispatch: {
@@ -109,13 +105,6 @@ export default githubWorkflow({
   },
 
   jobs: {
-    'source-policy': {
-      ...livestoreDefaultRefPolicyJob,
-      // Also excludes `workflow_run`. The ref policy answers pull requests, main pushes and manual
-      // dispatch; running it again on every producer CI completion spends a runner per pull request
-      // to re-check refs nothing has changed since the run that just finished.
-      if: prSnapshotForeignEventGuard,
-    },
     ...prSnapshot.jobs,
     'create-release-pr': {
       if: "github.event_name == 'workflow_dispatch' && inputs.mode == 'create-release-pr'",
