@@ -331,9 +331,15 @@ const makeDoInput = (): Omit<DoCtx.DoCtxInput, 'from'> => {
 }
 
 const makeWebSocket = (): CfTypes.WebSocket => {
-  const attachment = Schema.encodeSync(WebSocketAttachmentSchema)({ storeId: 'store', pullRequestIds: [] })
-  const ws = { deserializeAttachment: () => attachment, close: Vitest.vi.fn() }
+  let attachment: unknown = Schema.encodeSync(WebSocketAttachmentSchema)({ storeId: 'store', pullRequestIds: [] })
+  const ws = {
+    deserializeAttachment: () => attachment,
+    serializeAttachment: (value: unknown) => {
+      attachment = value
+    },
+    close: Vitest.vi.fn(),
+  }
 
-  // oxlint-disable-next-line typescript-eslint(no-unsafe-type-assertion) -- The handler only reads the attachment and closes invalid sockets.
+  // oxlint-disable-next-line typescript-eslint(no-unsafe-type-assertion) -- The handler only reads and writes the attachment and closes invalid sockets.
   return ws as unknown as CfTypes.WebSocket
 }
