@@ -73,6 +73,19 @@ const pullItem = (payload: typeof SyncState.PayloadUpstream.Type) =>
 const pullFromQueue = (queue: Queue.Dequeue<typeof SyncState.PayloadUpstream.Type>) =>
   Stream.fromQueue(queue).pipe(Stream.map(pullItem))
 
+/**
+ * Forks a wait for the next sync state after the current one. `changes` starts by replaying the latest state, so taking
+ * its first value would not prove that anything new was published.
+ */
+const forkNextSyncState = Effect.fn(function* ({ syncState }: Pick<ClientSessionSyncProcessor, 'syncState'>) {
+  const current = yield* syncState.get
+  return yield* syncState.changes.pipe(
+    Stream.filter((state) => state !== current),
+    Stream.runHead,
+    Effect.forkChild,
+  )
+})
+
 /** A leader rejection whose sequence numbers are irrelevant to the client-session recovery under test. */
 const leaderAheadAtRoot = new LeaderAheadError({
   minimumExpectedNum: EventSequenceNumber.Client.ROOT,
@@ -875,9 +888,8 @@ Vitest.describe.concurrent('ClientSessionSyncProcessor', () => {
       // Concurrently admit a new push while the rebase is parked (models a synchronous `store.commit()`).
       yield* pushIds(['concurrent'])
 
-      // Discard both synchronous admission notifications. The next change must be the completed pull publication.
-      yield* processor.syncState.changes.pipe(Stream.take(2), Stream.runDrain)
-      const publishedFiber = yield* processor.syncState.changes.pipe(Stream.take(1), Stream.runHead, Effect.forkChild)
+      // Both pushes were admitted synchronously, so the next state must be the completed pull publication.
+      const publishedFiber = yield* forkNextSyncState(processor)
 
       // Resume the rebase: it must re-read the live pending suffix and preserve 'concurrent'.
       yield* cancelBarrier.release
@@ -1130,13 +1142,13 @@ Vitest.describe.concurrent('ClientSessionSyncProcessor', () => {
       })
 
       yield* pushIds(['still-pending'])
-      // Drain the local-push notification so the next observed change belongs to the explicit upstream payload.
-      yield* processor.syncState.changes.pipe(Stream.take(1), Stream.runDrain)
       yield* Deferred.await(pushReturned)
       yield* processor.debug.awaitRejection
 
+      // The local push was admitted synchronously, so the next state belongs to the explicit upstream payload.
+      const advanced = yield* forkNextSyncState(processor)
       yield* Queue.offer(pullQueue, SyncState.PayloadUpstreamAdvance.make({ newEvents: [] }))
-      yield* processor.syncState.changes.pipe(Stream.take(1), Stream.runDrain)
+      yield* Fiber.join(advanced)
 
       const closeExit = yield* close().pipe(Effect.exit)
 
@@ -1247,11 +1259,11 @@ Vitest.describe.concurrent('ClientSessionSyncProcessor', () => {
       yield* pushIds(['newer-admitted'])
       yield* Effect.yieldNow
       expect(yield* Deferred.isDone(secondPushAccepted)).toBe(false)
-      // Drain both local notifications so the next one proves the upstream confirmation was processed.
-      yield* processor.syncState.changes.pipe(Stream.take(2), Stream.runDrain)
 
+      // Both pushes were admitted synchronously, so the next state proves the upstream confirmation was processed.
+      const confirmed = yield* forkNextSyncState(processor)
       yield* Queue.offer(pullQueue, SyncState.PayloadUpstreamAdvance.make({ newEvents: [rejectedEvent!] }))
-      yield* processor.syncState.changes.pipe(Stream.take(1), Stream.runDrain)
+      yield* Fiber.join(confirmed)
       yield* Deferred.await(secondPushAccepted)
 
       const closeExit = yield* close().pipe(Effect.exit)

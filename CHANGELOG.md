@@ -13,6 +13,11 @@ Install the development build with `npm install @livestore/livestore@dev`.
 
 ### Bug Fixes
 
+- **Sync status:** `store.subscribeSyncStatus`, `store.syncStatusStream` and
+  `useSyncStatus` now report every change to every subscriber. Previously each
+  change reached only one of them, so with several subscribers some could keep
+  showing pending events after everything was confirmed
+  ([#1768](https://github.com/livestorejs/livestore/pull/1768)).
 - **DevTools:** Chrome extension release ZIPs now use the release version in
   their directory name and extension manifest instead of retaining the pinned
   artifact's version. Stable releases use the `LiveStore Devtools` name.

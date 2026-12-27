@@ -7,6 +7,7 @@ import {
   Exit,
   FiberHandle,
   Option,
+  PubSub,
   Queue,
   References,
   Schema,
@@ -88,7 +89,11 @@ export const makeClientSessionSyncProcessor = Effect.fn('makeClientSessionSyncPr
   const dbState = yield* StateSqliteDb.StateSqliteDb
   const eventSchema = LiveStoreEvent.Client.makeSchemaMemo(schema)
   const jobs = yield* Queue.unbounded<RunnerJob>()
-  const syncStateUpdateQueue = yield* Queue.unbounded<SyncState.SyncState>()
+  /**
+   * Every subscriber of `syncState.changes` gets every change. Replaying the latest one covers a change made between a
+   * new subscriber's read of the current state and its subscribing.
+   */
+  const syncStateUpdates = yield* PubSub.unbounded<SyncState.SyncState>({ replay: 1 })
   const shutdownDone = yield* Deferred.make<void>()
   const drainStartedSignal = yield* Deferred.make<void>()
   const rejectionObserved = yield* Deferred.make<void>()
@@ -246,7 +251,7 @@ export const makeClientSessionSyncProcessor = Effect.fn('makeClientSessionSyncPr
             ? model.push
             : { ...model.push, queued: [...model.push.queued, ...result.newEvents] },
       }
-      addToOutbox(Queue.offer(syncStateUpdateQueue, model.syncState))
+      addToOutbox(PubSub.publish(syncStateUpdates, model.syncState))
       reserveNextPush()
       return { writeTables }
     })
@@ -305,7 +310,7 @@ export const makeClientSessionSyncProcessor = Effect.fn('makeClientSessionSyncPr
         push: result._tag === 'rebase' ? { _tag: 'idle', queued: result.newSyncState.pending } : model.push,
       }
       if (result._tag === 'rebase') setReconciliation({ ...reconciliation, rebased: true })
-      addToOutbox(Queue.offer(syncStateUpdateQueue, model.syncState))
+      addToOutbox(PubSub.publish(syncStateUpdates, model.syncState))
       return { _tag: 'applied', writeTables }
     })
 
@@ -828,7 +833,7 @@ export const makeClientSessionSyncProcessor = Effect.fn('makeClientSessionSyncPr
     ),
     syncState: Subscribable.make({
       get: Effect.sync(() => model.syncState),
-      changes: Stream.fromQueue(syncStateUpdateQueue),
+      changes: Stream.fromPubSub(syncStateUpdates),
     }),
     debug: {
       awaitDrainStarted: Deferred.await(drainStartedSignal),
