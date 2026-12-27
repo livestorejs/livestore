@@ -221,4 +221,79 @@ describe.each([{ strictMode: true }, { strictMode: false }])('useRcResource (str
     unmount2()
     expect(cleanupSpy).toHaveBeenCalledTimes(1)
   })
+
+  it('should dispose the previous instance when the key changes below a component outside Strict Mode', () => {
+    const scope = {}
+    const cleanupSpy = vi.fn()
+    // React replays effects on mount only when StrictMode is the outermost element, but calls `useMemo` twice either way.
+    const nestedWrapper = ({ children }: React.PropsWithChildren) => (
+      <div>{React.createElement(wrapper, undefined, children)}</div>
+    )
+
+    const { rerender } = ReactTesting.renderHook(
+      ({ key }: { key: string }) => useRcResource(scope, key, () => ({ key }), cleanupSpy),
+      { initialProps: { key: 'a' }, wrapper: nestedWrapper },
+    )
+
+    rerender({ key: 'b' })
+    expect(cleanupSpy.mock.calls).toEqual([[{ key: 'a' }]])
+    rerender({ key: 'c' })
+    expect(cleanupSpy.mock.calls).toEqual([[{ key: 'a' }], [{ key: 'b' }]])
+  })
+
+  it('should keep an entity alive for its other consumer when one moves to another key and back', () => {
+    const scope = {}
+    const makeSpy = vi.fn((key: string) => ({ key }))
+    const cleanupSpy = vi.fn()
+    const useResource = ({ key }: { key: string }) => useRcResource(scope, key, () => makeSpy(key), cleanupSpy)
+
+    const steady = ReactTesting.renderHook(useResource, { initialProps: { key: 'shared' }, wrapper })
+    const moving = ReactTesting.renderHook(useResource, { initialProps: { key: 'shared' }, wrapper })
+    const shared = steady.result.current
+
+    moving.rerender({ key: 'other' })
+    expect(cleanupSpy).not.toHaveBeenCalled()
+
+    moving.rerender({ key: 'shared' })
+    expect(moving.result.current).toBe(shared)
+    expect(cleanupSpy.mock.calls).toEqual([[{ key: 'other' }]])
+
+    moving.unmount()
+    expect(cleanupSpy).toHaveBeenCalledTimes(1)
+    steady.unmount()
+    expect(cleanupSpy.mock.calls).toEqual([[{ key: 'other' }], [{ key: 'shared' }]])
+  })
+
+  it('should count a consumer once when a state update during render changes its key again', () => {
+    const scope = {}
+    const makeSpy = vi.fn((key: string) => ({ key }))
+    const cleanupSpy = vi.fn()
+    const useResource = ({ key }: { key: string }) => useRcResource(scope, key, () => makeSpy(key), cleanupSpy)
+    // Asked for 'via', it renders with 'via' first and then, within the same render, with 'shared'.
+    const useRedirectedResource = ({ key }: { key: string }) => {
+      const [previousKey, setPreviousKey] = React.useState(key)
+      const [redirectedKey, setRedirectedKey] = React.useState<string>()
+      if (previousKey !== key) {
+        setPreviousKey(key)
+        setRedirectedKey(key === 'via' ? 'shared' : undefined)
+      }
+      return useResource({ key: redirectedKey ?? key })
+    }
+
+    const steady = ReactTesting.renderHook(useResource, { initialProps: { key: 'shared' }, wrapper })
+    const redirected = ReactTesting.renderHook(useRedirectedResource, { initialProps: { key: 'own' }, wrapper })
+
+    redirected.rerender({ key: 'via' })
+    expect(redirected.result.current).toBe(steady.result.current)
+    // Neither the key it left nor the one it only passed through is held any longer.
+    expect(cleanupSpy.mock.calls).toEqual([[{ key: 'own' }], [{ key: 'via' }]])
+
+    redirected.rerender({ key: 'own' })
+    expect(cleanupSpy).not.toHaveBeenCalledWith({ key: 'shared' })
+
+    redirected.unmount()
+    expect(cleanupSpy).not.toHaveBeenCalledWith({ key: 'shared' })
+    steady.unmount()
+    expect(cleanupSpy).toHaveBeenLastCalledWith({ key: 'shared' })
+  })
 })

@@ -80,7 +80,10 @@ export const useRcResource = <T>(
 ): T => {
   const keyRef = React.useRef<string | undefined>(undefined)
   const scopeRef = React.useRef<object | undefined>(undefined)
-  const didDisposeInMemo = React.useRef(false)
+  const didReleaseInMemo = React.useRef(false)
+  // How many references this component holds on its current (scope, key). Strict Mode's double `useMemo` call takes two
+  // on mount, and the effect re-run that gives one back only happens where React replays effects.
+  const heldCount = React.useRef(0)
   const createRef = React.useRef(create)
   const disposeRef = React.useRef(dispose)
 
@@ -91,7 +94,9 @@ export const useRcResource = <T>(
   const resource = React.useMemo(() => {
     const bucket = getBucket(scope)
 
-    if (didDisposeInMemo.current === true) {
+    // Strict Mode's repeat call after a key change: the first call already released the previous key and counted this
+    // one. A render that moves on to yet another key has to release and count like any other.
+    if (didReleaseInMemo.current === true && keyRef.current === key && scopeRef.current === scope) {
       const cachedItem = bucket.get(key)
       if (cachedItem !== undefined && cachedItem._tag === 'active') {
         return cachedItem.resource
@@ -105,16 +110,24 @@ export const useRcResource = <T>(
       const previousBucket = getBucket(scopeRef.current!)
       const cachedItemForPreviousKey = previousBucket.get(previousKey)
       if (cachedItemForPreviousKey !== undefined && cachedItemForPreviousKey._tag === 'active') {
-        cachedItemForPreviousKey.rc--
+        cachedItemForPreviousKey.rc -= heldCount.current
+        // The effect cleanup for the previous (scope, key) must not release it again: another component may still hold
+        // the resource, and one decrement too many would dispose it.
+        didReleaseInMemo.current = true
 
         if (cachedItemForPreviousKey.rc === 0) {
           // Clean up the stateful resource if no longer referenced
           disposeRef.current(cachedItemForPreviousKey.resource)
           previousBucket.set(previousKey, { _tag: 'destroyed' })
-          didDisposeInMemo.current = true
         }
       }
     }
+
+    // Recorded here so that the repeat call above recognises them
+    if (keyRef.current !== key || scopeRef.current !== scope) heldCount.current = 0
+    keyRef.current = key
+    scopeRef.current = scope
+    heldCount.current++
 
     const cachedItem = bucket.get(key)
     if (cachedItem !== undefined && cachedItem._tag === 'active') {
@@ -133,8 +146,8 @@ export const useRcResource = <T>(
   // oxlint-disable-next-line react/exhaustive-deps -- `disposeRef` keeps the latest dispose function without re-running cleanup
   React.useEffect(() => {
     return () => {
-      if (didDisposeInMemo.current === true) {
-        didDisposeInMemo.current = false
+      if (didReleaseInMemo.current === true) {
+        didReleaseInMemo.current = false
         return
       }
 
@@ -143,6 +156,7 @@ export const useRcResource = <T>(
       if (cachedItem === undefined || cachedItem._tag === 'destroyed') return
 
       cachedItem.rc--
+      heldCount.current--
 
       if (cachedItem.rc === 0) {
         disposeRef.current(cachedItem.resource)
