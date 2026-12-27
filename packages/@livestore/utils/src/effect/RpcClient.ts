@@ -112,12 +112,12 @@ export const makeProtocolSocketWithIsConnected = (options: {
           Effect.scoped,
           Effect.raceFirst(
             Effect.flatMap(pinger.timeout, () =>
+              // A read error, not an open error: a ping is only sent once the socket is open, so requests may be
+              // waiting on it. The handler below passes over open errors without failing those requests, and the
+              // socket that replaces this one never answers them.
               Effect.fail(
                 new Socket.SocketError({
-                  reason: new Socket.SocketOpenError({
-                    kind: 'Timeout',
-                    cause: new Error('ping timeout'),
-                  }),
+                  reason: new Socket.SocketReadError({ cause: new Error('ping timeout') }),
                 }),
               ),
             ),
