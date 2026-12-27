@@ -13,6 +13,10 @@ Install the development build with `npm install @livestore/livestore@dev`.
 
 ### Bug Fixes
 
+- **Sync:** A pending client-only event, such as a client document update, no longer
+  makes the leader roll back and re-apply an event the backend already accepted when
+  another client pushed in between. Before, this duplicated the event or stopped syncing
+  ([#1734](https://github.com/livestorejs/livestore/issues/1734)).
 - **DevTools:** Chrome extension release ZIPs now use the release version in
   their directory name and extension manifest instead of retaining the pinned
   artifact's version. Stable releases use the `LiveStore Devtools` name.

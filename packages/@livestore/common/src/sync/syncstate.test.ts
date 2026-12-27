@@ -607,6 +607,64 @@ Vitest.describe('syncstate', () => {
         }),
       )
 
+      Vitest.it.effect('should keep a confirmed event behind an ignored client event', () =>
+        Effect.gen(function* () {
+          const syncState = new SyncState.SyncState({
+            pending: [e0_1, e1_0, e2_0],
+            upstreamHead: EventSequenceNumber.Client.ROOT,
+            localHead: e2_0.seqNum,
+          })
+          const e2_0_other = makeTestEvent({
+            seqNum: e2_0.seqNum,
+            parentSeqNum: e1_0.seqNum,
+            payload: 'other',
+            isClientOnly: false,
+          })
+          const result = yield* merge({
+            syncState,
+            payload: SyncState.PayloadUpstreamAdvance.make({ newEvents: [e1_0, e2_0_other] }),
+            ignoreClientOnlyEvents: true,
+          })
+
+          const e2_0_e3_0 = rebaseTestEvent({ event: e2_0, parentSeqNum: e2_0_other.seqNum, rebaseGeneration: 1 })
+          expectRebase(result)
+          expectEventArraysEqual(result.rollbackEvents, [e2_0])
+          expectEventArraysEqual(result.newSyncState.pending, [e2_0_e3_0])
+          expectEventArraysEqual(result.newEvents, [e2_0_other, e2_0_e3_0])
+          expect(result.newSyncState.upstreamHead).toMatchObject(e2_0_other.seqNum)
+          expect(result.newSyncState.localHead).toMatchObject(e2_0_e3_0.seqNum)
+        }),
+      )
+
+      Vitest.it.effect('should keep ignored client events on both sides of a confirmed event', () =>
+        Effect.gen(function* () {
+          const syncState = new SyncState.SyncState({
+            pending: [e0_1, e1_0, e1_1, e2_0, e2_1],
+            upstreamHead: EventSequenceNumber.Client.ROOT,
+            localHead: e2_1.seqNum,
+          })
+          const e2_0_other = makeTestEvent({
+            seqNum: e2_0.seqNum,
+            parentSeqNum: e1_0.seqNum,
+            payload: 'other',
+            isClientOnly: false,
+          })
+          const result = yield* merge({
+            syncState,
+            payload: SyncState.PayloadUpstreamAdvance.make({ newEvents: [e1_0, e2_0_other] }),
+            ignoreClientOnlyEvents: true,
+          })
+
+          const e2_0_e3_0 = rebaseTestEvent({ event: e2_0, parentSeqNum: e2_0_other.seqNum, rebaseGeneration: 1 })
+          const e2_1_e3_1 = rebaseTestEvent({ event: e2_1, parentSeqNum: e2_0_e3_0.seqNum, rebaseGeneration: 1 })
+          expectRebase(result)
+          expectEventArraysEqual(result.rollbackEvents, [e2_0, e2_1])
+          expectEventArraysEqual(result.newSyncState.pending, [e2_0_e3_0, e2_1_e3_1])
+          expectEventArraysEqual(result.newEvents, [e2_0_other, e2_0_e3_0, e2_1_e3_1])
+          expect(result.newSyncState.localHead).toMatchObject(e2_1_e3_1.seqNum)
+        }),
+      )
+
       Vitest.describe('local-push', () => {
         Vitest.describe('advance', () => {
           Vitest.it.effect('should advance with new events', () =>
