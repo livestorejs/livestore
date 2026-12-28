@@ -106,7 +106,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Verify minimal development setup
-        run: 'docker build --tag livestore-minimal-dev:ci .'
+        run: docker build --output type=cacheonly .
   pack-pr-snapshot:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04

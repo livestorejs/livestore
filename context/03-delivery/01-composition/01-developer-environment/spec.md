@@ -98,7 +98,10 @@ LOCAL_UID="$(id -u)" LOCAL_GID="$(id -g)" docker compose run --rm development
 
 The generated pull-request workflow contains an independent `minimal-dev` job
 on a stock hosted Ubuntu runner. Its only preparation is checkout; `docker
-build .` performs the gate. The generated repository ruleset requires the
+build .` performs the gate. CI builds with `--output type=cacheonly`: every
+Dockerfile step still runs from the same cold start, but the unused image is
+not exported, because exporting the dependency layer cost more wall time than
+the gate itself. The generated repository ruleset requires the
 stable `minimal-dev` context. The Dockerfile, workflow generator, generated
 workflow, and generated ruleset are reviewed together when the contract
 changes (LS.DEL.COMP.DEV-R03, R05, R06).
