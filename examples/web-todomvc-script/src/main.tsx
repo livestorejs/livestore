@@ -1,6 +1,6 @@
 import { makeInMemoryAdapter } from '@livestore/adapter-web'
 import LiveStoreSharedWorker from '@livestore/adapter-web/shared-worker?sharedworker'
-import { createStorePromise, liveStoreVersion } from '@livestore/livestore'
+import { createStorePromise, liveStoreVersion, nanoid } from '@livestore/livestore'
 import { makeWsSync } from '@livestore/sync-cf/client'
 
 import { events, SyncPayload, schema, tables } from './livestore/schema.ts'
@@ -62,9 +62,17 @@ versionBadge.style.cssText = `
 `
 document.body.appendChild(versionBadge)
 
-store.commit(events.todoCreated({ id: '1', text: 'Buy milk' }))
-store.commit(events.todoCreated({ id: '2', text: 'Buy bread' }))
-store.commit(events.todoCompleted({ id: '1' }))
+/**
+ * Seed only a fresh store: a reload or a second client pulls the earlier todos via sync.
+ * Ids are generated (not fixed) because `todos.id` is the primary key, so two clients
+ * that seed concurrently must not commit conflicting rows.
+ */
+if (store.query(tables.todos.count()) === 0) {
+  const firstTodoId = nanoid()
+  store.commit(events.todoCreated({ id: firstTodoId, text: 'Buy milk' }))
+  store.commit(events.todoCreated({ id: nanoid(), text: 'Buy bread' }))
+  store.commit(events.todoCompleted({ id: firstTodoId }))
+}
 
 const todos = store.query(tables.todos)
 console.table(todos)
@@ -80,5 +88,5 @@ store.subscribe(tables.todos, (todos) => {
 
 let i = 0
 setInterval(() => {
-  store.commit(events.todoCreated({ id: `3-${i++}`, text: `Do something ${i}` }))
+  store.commit(events.todoCreated({ id: nanoid(), text: `Do something ${++i}` }))
 }, 1000)
