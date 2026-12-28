@@ -15,6 +15,24 @@ the delivery release pipeline. The authoritative mechanics (heap limits,
 `DT_PASSTHROUGH`, purge steps, re-dispatch) live in the release runbook —
 this node intentionally does not duplicate them.
 
+## Docs Channels (LS.DOCS.OPS-R02)
+
+The site is published on two channels. Each build belongs to exactly one,
+and channel-dependent content follows it:
+
+| Channel | Origin                           | Built from                        | Example demo links           | Version selector                       |
+| ------- | -------------------------------- | --------------------------------- | ---------------------------- | -------------------------------------- |
+| stable  | `https://docs.livestore.dev`     | `docs/stable` (`deploy-prod.yml`) | prod Workers ("Try Demo")    | release version selected; offers "dev" |
+| dev     | `https://dev.docs.livestore.dev` | `main` (CI)                       | dev Workers ("Try Dev Demo") | dev version selected; offers "latest"  |
+
+The channel is derived from the explicit deployment origin
+(`LIVESTORE_DOCS_SITE_URL`, set by `mono docs deploy --prod` to the stable
+origin), never from the git branch name: the stable surface is built from
+`docs/stable`, not `main`. Builds without that origin — local, CI build-only,
+previews — render the dev channel. Demo URLs come from
+`packages/@local/shared/src/example-deployments.ts`
+([01-examples](../01-examples/spec.md)).
+
 ## Machine-Readable Docs (LS.DOCS.OPS-R01)
 
 - `markdown-negotiation` edge function: clients preferring markdown (via

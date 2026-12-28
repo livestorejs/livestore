@@ -22,7 +22,7 @@ import todomvcCustomElementsImg from '../assets/examples/todomvc-custom-elements
 import todomvcReactImg from '../assets/examples/todomvc-react.png'
 import todomvcSolidImg from '../assets/examples/todomvc-solid.png'
 import todomvcSyncCfImg from '../assets/examples/todomvc-sync-cf.png'
-import { getBranchName, IS_MAIN_BRANCH } from './data.ts'
+import { DOCS_CHANNEL, getBranchName } from './data.ts'
 
 export interface Example {
   title: string
@@ -38,13 +38,14 @@ export interface Example {
   status: 'available' | 'placeholder'
 }
 
+/** Stable docs link the production demos; dev docs link the demos deployed from `main`. */
 export const getExampleDemoLinks = (example: Example) => {
-  const url =
-    IS_MAIN_BRANCH === true ? (example.demoUrl ?? example.devDemoUrl) : (example.devDemoUrl ?? example.demoUrl)
+  const isStable = DOCS_CHANNEL === 'stable'
+  const url = isStable === true ? (example.demoUrl ?? example.devDemoUrl) : (example.devDemoUrl ?? example.demoUrl)
 
   return {
     url,
-    label: IS_MAIN_BRANCH === true ? 'Try Demo →' : 'Try Dev Demo →',
+    label: isStable === true ? 'Try Demo →' : 'Try Dev Demo →',
   }
 }
 

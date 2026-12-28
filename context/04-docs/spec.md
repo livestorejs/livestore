@@ -27,7 +27,9 @@ workflow (`05-contributing/`).
   rendering of it.
 - Published page and machine-readable corpus URLs use the explicit deployment
   origin (`LIVESTORE_DOCS_SITE_URL`) when provided. Netlify's build URL is the
-  fallback for previews without an explicit deployment target.
+  fallback for previews without an explicit deployment target. The same
+  explicit origin selects the docs channel (stable vs dev; see
+  [03-operations](./03-operations/spec.md#docs-channels-lsdocsops-r02)).
 
 ## Information Architecture (LS.DOCS-R06)
 

@@ -1,10 +1,14 @@
 ---
 import SocialIcons_ from '@astrojs/starlight/components/SocialIcons.astro'
 import { liveStoreVersion } from '@livestore/common'
-import { IS_MAIN_BRANCH } from '../data/data.ts'
+import { DOCS_CHANNEL } from '../data/data.ts'
+import { DOCS_DEV_ORIGIN, DOCS_STABLE_ORIGIN } from '../utils/site-url.ts'
 
-const devUrl = 'https://dev.docs.livestore.dev'
-const latestUrl = 'https://docs.livestore.dev'
+// The selected option is the site being viewed and shows its exact version; the other option
+// names the sibling channel ("latest" release docs or "dev" docs from `main`).
+const isStable = DOCS_CHANNEL === 'stable'
+const devUrl = DOCS_DEV_ORIGIN
+const latestUrl = DOCS_STABLE_ORIGIN
 
 const links = Object.entries({
   // Docs: '/',
@@ -27,11 +31,11 @@ const links = Object.entries({
 <div class="version-selector">
   <div class="version-select-wrapper">
     <select id="version-select">
-      <option value={latestUrl} selected={IS_MAIN_BRANCH}
-        >Version: {IS_MAIN_BRANCH ? liveStoreVersion : "latest"}</option
+      <option value={latestUrl} selected={isStable}
+        >Version: {isStable ? liveStoreVersion : "latest"}</option
       >
-      <option value={devUrl} selected={!IS_MAIN_BRANCH}
-        >Version: {IS_MAIN_BRANCH ? "dev" : liveStoreVersion}</option
+      <option value={devUrl} selected={!isStable}
+        >Version: {isStable ? "dev" : liveStoreVersion}</option
       >
     </select>
   </div>

@@ -318,7 +318,7 @@ export default githubWorkflow({
      * - pull_request: build only; no deploy credentials or preview comments
      * - push to main: deploy to dev docs site as prod
      *     domain: https://dev.docs.livestore.dev
-     * - stable release publish: release.yml deploys prod docs explicitly
+     * - stable docs: deploy-prod.yml, dispatched from docs/stable (not this workflow)
      *     domain: https://docs.livestore.dev
      * `mono docs deploy` applies filter="docs" and infers context from GitHub env.
      */
