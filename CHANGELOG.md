@@ -36,6 +36,9 @@ For maintainers and contributors:
   works there. README links to contributing, CONTRIBUTING links resolve on GitHub,
   and the last stale effect-utils references are gone
   ([#1778](https://github.com/livestorejs/livestore/pull/1778)).
+- **Full Setup:** The devenv shell provides `openssl`, so `test:unit` no longer
+  depends on a system install; the setup guide clones over HTTPS and its stale
+  references are fixed (PR_LINK).
 
 ## 0.5.1
 
