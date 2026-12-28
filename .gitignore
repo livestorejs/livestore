@@ -54,6 +54,8 @@ scripts/.completions
 .pre-commit-config.yaml
 # Generated Oxlint plugin configuration
 /.oxlint-with-plugins.json
+# devenv installs git hooks here (core.hooksPath)
+/.git-hooks/
 
 # Generated markdown bundle embedded into @livestore/livestore
 packages/@livestore/livestore/docs

@@ -45,7 +45,7 @@ The authoritative boundary is
 
 ### `mono` CLI
 
-Use the `mono` CLI for common workflows:
+Use the `mono` CLI for common workflows (Full Setup: `mono` is on `PATH` inside `devenv shell`):
 
 - `devenv tasks run lint:full` / `devenv tasks run lint:full:fix` to run the linting checks (Full Setup; Minimal Setup commands are under "Linting" below)
 - `mono test <unit|integration|perf>` to run the tests

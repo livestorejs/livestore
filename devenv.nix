@@ -253,6 +253,8 @@ in
     pkgs.bun
     pkgs.nodejs_24
     pkgs.jq
+    # Release artifact integrity checks (and their unit tests) hash with `openssl dgst`.
+    pkgs.openssl
     pkgs.unzip
     pkgs.deno
   ]
