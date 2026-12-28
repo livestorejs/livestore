@@ -55,7 +55,8 @@ export const resolveCloudflareApiToken: Effect.Effect<string, CloudflareError> =
   message: 'CLOUDFLARE_API_TOKEN is not set. Export a valid token before deploying.',
 })
 
-const CLOUDFLARE_WORKERS_SUBDOMAIN_FALLBACK = 'livestore'
+/** The LiveStore account's `<subdomain>.workers.dev`; examples have no custom domains. */
+export const CLOUDFLARE_WORKERS_SUBDOMAIN_FALLBACK = 'livestore'
 
 export const resolveWorkersSubdomain = Effect.gen(function* () {
   const subdomain = process.env.CLOUDFLARE_WORKERS_SUBDOMAIN ?? CLOUDFLARE_WORKERS_SUBDOMAIN_FALLBACK
@@ -162,9 +163,9 @@ export const resolveWorkerName = ({
   kind: CloudflareEnvironmentKind
 }) => {
   /**
-   * Keep worker names deterministic so the DNS command can infer the workers.dev
-   * host without needing API lookups. Preview workers piggy-back on the prod
-  worker name with a sanitized suffix.
+   * Keep worker names deterministic so the public workers.dev URL is known without
+   * API lookups (see `resolveWorkerUrl`). Preview workers piggy-back on the prod
+   * worker name with a sanitized suffix.
    */
   if (kind === 'prod') {
     return composeWorkerName({ base: example.workerName })
@@ -176,6 +177,20 @@ export const resolveWorkerName = ({
 
   return composeWorkerName({ base: example.workerName, suffix: 'preview' })
 }
+
+/**
+ * Public URL a deployed example Worker is served at. Examples are only reachable via
+ * workers.dev, so this is the URL that goes live for every deploy kind.
+ */
+export const resolveWorkerUrl = ({
+  example,
+  kind,
+  workersSubdomain,
+}: {
+  example: CloudflareExample
+  kind: CloudflareEnvironmentKind
+  workersSubdomain: string
+}) => `https://${resolveWorkerName({ example, kind })}.${workersSubdomain}.workers.dev`
 
 export const buildCloudflareWorker = ({
   example,

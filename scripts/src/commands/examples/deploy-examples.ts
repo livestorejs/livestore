@@ -16,6 +16,7 @@ import {
   resolveEnvironmentName,
   resolveWorkerName,
   resolveWorkersSubdomain,
+  resolveWorkerUrl,
 } from '../../shared/cloudflare.ts'
 import {
   assertProductionDeployAllowed,
@@ -30,8 +31,9 @@ export class ScriptError extends Schema.TaggedError<ScriptError>()('ScriptError'
 }) {}
 
 /**
- * Deploys the example gallery to Cloudflare Workers. Handles prod/dev/preview behaviour while
- * leaving DNS updates to a dedicated subcommand.
+ * Deploys the example gallery to Cloudflare Workers. Handles prod/dev/preview behaviour. Workers are
+ * served only at `<worker-name>.<subdomain>.workers.dev` (no custom domains or DNS records), and the
+ * summary reports exactly those URLs.
  */
 
 const workspaceRoot = process.env.WORKSPACE_ROOT
@@ -150,31 +152,21 @@ export const runExampleTests = (examples: ReadonlyArray<string>, options: { skip
     }
   })
 
-interface DeploymentSummary {
+export interface DeploymentSummary {
   example: string
   workerName: string
-  workerHost: string
-  env: 'prod' | 'dev' | 'preview'
-  domains: string[]
-  previewUrl?: string
+  env: CloudflareEnvironmentKind
+  /** Public URL the Worker went live at for this deploy. */
+  url: string
 }
 
-export const formatDeploymentSummaryMarkdown = (summaries: ReadonlyArray<DeploymentSummary>) => {
-  const rows = summaries.map((summary) => [
-    summary.example,
-    summary.workerHost,
-    summary.env,
-    summary.domains.length > 0 ? summary.domains.join(', ') : '—',
-    summary.previewUrl ?? '—',
-  ])
-
-  return formatMarkdownTable({
+export const formatDeploymentSummaryMarkdown = (summaries: ReadonlyArray<DeploymentSummary>) =>
+  formatMarkdownTable({
     title: 'Deployed examples',
-    headers: ['Example', 'Worker', 'Target', 'Domains', 'Preview'],
-    rows,
+    headers: ['Example', 'Target', 'Worker', 'URL'],
+    rows: summaries.map((summary) => [summary.example, summary.env, summary.workerName, summary.url]),
     emptyMessage: '_No examples were deployed in this run._',
   })
-}
 
 const getBranchInfo = Effect.gen(function* () {
   const branchFromEnv = process.env.GITHUB_BRANCH_NAME ?? process.env.GITHUB_REF_NAME ?? process.env.GITHUB_HEAD_REF
@@ -221,9 +213,6 @@ const determineDeploymentKind = ({
   return 'preview'
 }
 
-const formatDomain = (domain: { domain: string; name: string }) =>
-  domain.name === '@' ? domain.domain : `${domain.name}.${domain.domain}`
-
 const deploymentKindLabel = (kind: CloudflareEnvironmentKind) => kind
 
 const deploymentKindDescription = (kind: DeploymentKind) =>
@@ -248,7 +237,7 @@ const deployExample = ({
     const deploymentKind = determineDeploymentKind({ prod, branchName })
     const envName = resolveEnvironmentName({ example: manifest, kind: deploymentKind })
     const workerName = resolveWorkerName({ example: manifest, kind: deploymentKind })
-    const workerHost = `${workerName}.${workersSubdomain}.workers.dev`
+    const url = resolveWorkerUrl({ example: manifest, kind: deploymentKind, workersSubdomain })
 
     yield* Effect.log(`Building ${exampleSlug} (${envName})`)
     yield* buildCloudflareWorker({ example: manifest, kind: deploymentKind })
@@ -261,20 +250,13 @@ const deployExample = ({
 
     yield* Effect.annotateCurrentSpan({ deployment_kind: deploymentKindLabel(deploymentKind) })
 
-    const scopedDomains =
-      deploymentKind === 'prod'
-        ? manifest.domains.filter((domain) => domain.scope === 'prod')
-        : deploymentKind === 'dev'
-          ? manifest.domains.filter((domain) => domain.scope === 'dev')
-          : []
+    yield* Effect.log(`Deployed ${exampleSlug} to ${url}`)
 
     const summary: DeploymentSummary = {
       example: manifest.slug,
       workerName,
-      workerHost,
       env: deploymentKind,
-      domains: scopedDomains.map(formatDomain),
-      ...(deploymentKind === 'preview' ? ({ previewUrl: `https://${workerHost}` } as const) : {}),
+      url,
     }
 
     return summary
@@ -344,16 +326,15 @@ export const command = Cli.Command.make(
 
     /**
      * Surface each example deploy as a workflow-report record so the managed PR
-     * comment can list every preview URL alongside other deploy/publish reports
+     * comment can list every deployed URL alongside other deploy/publish reports
      * collected for the run. Records are deduped by `subject.id` downstream, so
      * stable per-example IDs keep history clean across reruns.
      */
     const reportCreatedAtUtc = nowIsoUtc()
     yield* Effect.forEach(
       results,
-      (result) => {
-        const previewUrl = result.previewUrl ?? `https://${result.workerHost}`
-        return emitWorkflowReportRecord({
+      (result) =>
+        emitWorkflowReportRecord({
           _tag: 'WorkflowReportRecord',
           schemaVersion: 1,
           id: `examples-deploy-${result.example}`,
@@ -361,27 +342,24 @@ export const command = Cli.Command.make(
           subject: { id: `livestore-example-${result.example}`, label: result.example },
           status: 'success',
           title: `${result.example} deployed (${result.env})`,
-          summary: `Worker: ${result.workerHost}`,
+          summary: `Worker: ${result.workerName}`,
           createdAtUtc: reportCreatedAtUtc,
-          links: [{ label: 'Preview URL', url: previewUrl, primary: true }],
+          links: [{ label: 'Deployed URL', url: result.url, primary: true }],
           data: {
             example: result.example,
             workerName: result.workerName,
-            workerHost: result.workerHost,
             env: result.env,
-            domains: result.domains,
+            url: result.url,
           },
-        })
-      },
+        }),
       { concurrency: 1 },
     )
 
     const tableRows = results.map((result) => ({
       Example: result.example,
-      Worker: result.workerHost,
       Target: result.env,
-      Domains: result.domains.length > 0 ? result.domains.join(', ') : '—',
-      Preview: result.previewUrl ?? '—',
+      Worker: result.workerName,
+      URL: result.url,
     }))
 
     console.log('\nDeployment summary:')

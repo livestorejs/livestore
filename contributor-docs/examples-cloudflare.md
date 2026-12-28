@@ -38,12 +38,12 @@ The deploy command builds examples in parallel (three at a time) and retries Wor
 
 ## Creating a New Example Worker
 
-1. Add an entry to `scripts/src/shared/cloudflare-manifest.ts` describing the example slug, Worker name, Durable Object bindings, and production/dev domains.
+1. Add an entry to `scripts/src/shared/cloudflare-manifest.ts` describing the example slug, Worker name, and Durable Object classes. Examples have no custom domains; the deploy summary prints each Worker's `*.livestore.workers.dev` URL.
 2. Ensure the example’s `package.json` has `@cloudflare/vite-plugin` and `wrangler` in `devDependencies`, plus a `wrangler.toml` with `[assets]` pointing at the built client output.
 3. Add `[env.prod]`, `[env.preview]`, and `[env.dev]` sections in `wrangler.toml`; duplicate any bindings (Durable Objects, D1, queues, secrets, etc.) inside each environment block because Wrangler does not inherit them automatically.
 4. Provision Cloudflare resources if needed (Durable Objects, D1, secrets) via `wrangler`. Update the manifest with any required metadata.
 5. Run `direnv exec . mono examples deploy --example-filter <slug>` locally to verify the Worker deploys.
-6. Add the public prod/dev URL contract to `packages/@local/shared/src/example-deployments.ts` when the example should be linked from docs.
+6. Add the public prod/dev URL contract to `packages/@local/shared/src/example-deployments.ts` when the example should be linked from docs, and take the manifest's `workerName` from that entry. `scripts/src/shared/cloudflare-manifest.test.ts` fails if the deployed Worker URLs and the linked URLs diverge.
 7. Update `docs/src/data/examples.ts` to consume the shared deployment entry instead of hard-coding URLs.
 8. Run `direnv exec . mono examples validate-links --example-filter <slug>` to verify the public demo endpoints.
 
