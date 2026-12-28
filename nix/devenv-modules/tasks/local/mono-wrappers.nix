@@ -54,8 +54,13 @@ let
     ${pnpm} install --frozen-lockfile >/dev/null
 
     # op_env VAR REF: export VAR from 1Password unless it is already set.
+    # CI never reads 1Password: a missing repository secret fails by name.
     op_env() {
       if [ -z "''${!1:-}" ]; then
+        if [ "''${CI:-}" = "true" ]; then
+          echo "::error::$1 is not set; CI passes it as a repository secret (see .infra/alchemy/README.md)" >&2
+          exit 1
+        fi
         local value
         value="$(op-proxy read "$2" --reason "livestore infra: $1")"
         export "$1=$value"
