@@ -818,11 +818,10 @@ export const docsCommand = Cli.Command.make('docs').pipe(
           })
 
           /**
-           * Surface the docs deploy as a workflow-report record so the managed
-           * PR comment aggregator can pick it up alongside other deploy/publish
-           * reports. For PR deploys we expose both commit-specific and sticky
-           * aliases (primary link is the commit alias so reviewers always see
-           * the SHA they pushed).
+           * Surface the docs deploy as a workflow-report record (see
+           * `workflow-report.ts`). For PR deploys we expose both commit-specific
+           * and sticky aliases (primary link is the commit alias so reviewers
+           * always see the SHA they pushed).
            */
           const docsLinks: Array<{ label: string; url: string; primary?: boolean }> = [
             { label: 'Docs preview', url: commitDeploy.deploy_url, primary: true },

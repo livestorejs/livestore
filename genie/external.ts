@@ -22,7 +22,6 @@ export const effectV4Catalog = {
 export {
   livestoreCorePackageNames,
   livestoreCurrentPackageNames,
-  livestoreEffectUtilsPackageNames,
   livestorePackageTopology,
   packageDescriptorForPackageName,
   packageDirForPackageName,

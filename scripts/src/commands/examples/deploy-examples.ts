@@ -325,10 +325,9 @@ export const command = Cli.Command.make(
     console.log(`Deployed ${results.length} examples`)
 
     /**
-     * Surface each example deploy as a workflow-report record so the managed PR
-     * comment can list every deployed URL alongside other deploy/publish reports
-     * collected for the run. Records are deduped by `subject.id` downstream, so
-     * stable per-example IDs keep history clean across reruns.
+     * Surface each example deploy as a workflow-report record (see
+     * `workflow-report.ts`). Stable per-example `subject.id`s let a consumer
+     * dedupe records across reruns.
      */
     const reportCreatedAtUtc = nowIsoUtc()
     yield* Effect.forEach(

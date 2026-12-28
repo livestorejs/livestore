@@ -1,4 +1,8 @@
-export type LivestorePackageOwner = 'core' | 'effect-utils'
+/**
+ * `core`: published LiveStore packages. `internal`: unpublished workspace utilities that
+ * stay out of the LiveStore package set (and therefore out of `livestoreCorePackageNames`).
+ */
+export type LivestorePackageOwner = 'core' | 'internal'
 
 export type LivestorePackageTopologyEntry = {
   readonly owner: LivestorePackageOwner
@@ -36,9 +40,9 @@ export const livestorePackageTopology = {
     reason: 'Cloudflare engine internals',
   },
   'effect-playwright': {
-    owner: 'effect-utils',
+    owner: 'internal',
     memberPath: 'packages/@livestore/effect-playwright',
-    reason: 'Shared browser-testing utility outside the final LiveStore package set',
+    reason: 'Unpublished browser-testing utility (also linked by contrib) outside the LiveStore package set',
   },
   'framework-toolkit': {
     owner: 'core',
@@ -123,7 +127,6 @@ export const workspaceCatalogForPackageNames = <const TPackageNames extends read
   >
 
 export const livestoreCorePackageNames = packageNamesForOwner('core')
-export const livestoreEffectUtilsPackageNames = packageNamesForOwner('effect-utils')
 
 /**
  * Packages still present in the current repository workspace before package
