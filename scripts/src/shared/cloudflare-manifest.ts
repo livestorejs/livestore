@@ -18,8 +18,10 @@ export const CloudflareExampleSchema = Schema.Struct({
   /** Subfolder under `dist/` where the worker build (including `wrangler.json`) lands. */
   buildOutputDir: Schema.String,
   /**
-   * Durable Object class names exported by the Worker so migrations and bindings stay in sync.
-   * Example: `['SyncBackendDO']`.
+   * Durable Object class names the Worker binds, e.g. `['SyncBackendDO']`. Descriptive only: the
+   * deploy takes bindings and migrations from the example's `wrangler.toml` (via the `wrangler.json`
+   * the Vite Cloudflare plugin generates), and `cloudflare-manifest.test.ts` keeps this list equal
+   * to the classes bound there.
    */
   durableObjects: Schema.Array(Schema.String),
   /**
@@ -74,7 +76,7 @@ export const cloudflareExamples: readonly CloudflareExample[] = [
     workerName: 'example-web-todomvc-script',
     repoRelativePath: 'examples/web-todomvc-script',
     buildOutputDir: 'example_web_todomvc_script',
-    durableObjects: [],
+    durableObjects: ['SyncBackendDO'],
     aliases: {
       prod: 'prod',
       dev: 'dev',
