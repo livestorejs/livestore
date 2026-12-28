@@ -39,7 +39,7 @@ is bootstrapped once from an operator machine (cutover step 2).
 ## Commands
 
 Always through devenv tasks: they install this standalone pnpm root, resolve
-credentials (1Password via `op-proxy`, the Netlify CLI login) and pin
+credentials (all from 1Password via `op-proxy`, see below) and pin
 `--stage prod`. The stack also refuses any other stage.
 
 ```bash
@@ -54,6 +54,20 @@ dt infra:drift    # re-read live resources; exit 2 = drift, 3 = unchecked
 CI (`.github/workflows/infra-drift.yml`) runs `check` on PRs, `plan` on
 same-repository PRs, and `drift` on a weekday schedule and on pushes to `main`.
 CI never deploys.
+
+## Operator credentials
+
+Every value comes from 1Password; a variable already set in the environment
+wins (that is how CI passes its repository secrets). Nothing else is needed on
+the operator machine: no Netlify or Alchemy login, and no admin `gh` identity.
+
+| Variable                | 1Password reference                                    | Scope                                                           |
+| ----------------------- | ------------------------------------------------------ | --------------------------------------------------------------- |
+| `MXBAI_API_KEY`         | the Mixedbread item (see `mono-wrappers.nix`)          | the value the stack projects                                    |
+| `NETLIFY_AUTH_TOKEN`    | `op://LiveStore/Netlify LiveStore infra/credential`    | Netlify personal access token for the LiveStore team            |
+| `GITHUB_TOKEN`          | `op://LiveStore/GitHub LiveStore infra/credential`     | fine-grained, `livestorejs/livestore` only, Secrets: read/write |
+| `CLOUDFLARE_API_TOKEN`  | `op://Private/Cloudflare LiveStore/API Tokens/Alchemy` | LiveStore account: Workers Scripts edit, Secrets Store edit     |
+| `CLOUDFLARE_ACCOUNT_ID` | `op://Private/Cloudflare LiveStore/Account ID`         | —                                                               |
 
 ## Rotating the Mixedbread API key
 

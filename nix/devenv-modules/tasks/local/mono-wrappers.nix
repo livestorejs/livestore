@@ -30,19 +30,19 @@ let
         --yes --strategy fast
   '';
 
-  jq = "${pkgs.jq}/bin/jq";
-
   # Shared preamble for the Alchemy infrastructure stack (.infra/alchemy).
   #
   # The stack is its own pnpm root (it needs effect 4.2 while the workspace pins
   # 4.1), so it is installed here rather than by `pnpm:install`. Credentials are
-  # resolved as environment variables, preferring an already-set value so CI can
-  # pass them directly, then falling back to the canonical source:
-  #   - NETLIFY_AUTH_TOKEN: existing Netlify CLI login (~/.config/netlify/config.json)
-  #   - MXBAI_API_KEY: 1Password via op-proxy (LS.DEL.INFRA-R03)
-  # Cloudflare (state store) and GitHub resolve through Alchemy's own auth:
-  # CLOUDFLARE_API_TOKEN/CLOUDFLARE_ACCOUNT_ID and GITHUB_TOKEN when set (always
-  # in CI), otherwise the operator's Alchemy profile and `gh` login.
+  # resolved as environment variables. A value already set wins, so CI passes
+  # its repository secrets directly; otherwise each one is read from 1Password
+  # through op-proxy (LS.DEL.INFRA-R03). The operator machine needs nothing but
+  # 1Password access: no CLI logins, profiles or admin `gh` identity.
+  #   - MXBAI_API_KEY          Mixedbread key (the value the stack projects)
+  #   - NETLIFY_AUTH_TOKEN     Netlify personal access token
+  #   - GITHUB_TOKEN           fine-grained token, Secrets read/write on this repo
+  #   - CLOUDFLARE_API_TOKEN   Workers Scripts + Secrets Store edit (state store)
+  #   - CLOUDFLARE_ACCOUNT_ID  the LiveStore account
   #
   # `INFRA_ADOPT=1` appends `--adopt`, which lets a deploy take over resources
   # that exist without Alchemy state. It is for the one-off cutover from
@@ -53,15 +53,19 @@ let
     export npm_config_manage_package_manager_versions=false
     ${pnpm} install --frozen-lockfile >/dev/null
 
-    if [ -z "''${NETLIFY_AUTH_TOKEN:-}" ]; then
-      NETLIFY_AUTH_TOKEN="$(${jq} -r '.users | to_entries[0].value.auth.token' "$HOME/.config/netlify/config.json")"
-      export NETLIFY_AUTH_TOKEN
-    fi
-
-    if [ -z "''${MXBAI_API_KEY:-}" ]; then
-      MXBAI_API_KEY="$(op-proxy read 'op://ialr3ed3depgv523r3bqojsyjq/6lpbvcuq6mdasuheabe3ms7rdm/djua6eaktvatttoxnu6e6qsqai' --reason 'livestore infra: Mixedbread API key')"
-      export MXBAI_API_KEY
-    fi
+    # op_env VAR REF: export VAR from 1Password unless it is already set.
+    op_env() {
+      if [ -z "''${!1:-}" ]; then
+        local value
+        value="$(op-proxy read "$2" --reason "livestore infra: $1")"
+        export "$1=$value"
+      fi
+    }
+    op_env MXBAI_API_KEY 'op://ialr3ed3depgv523r3bqojsyjq/6lpbvcuq6mdasuheabe3ms7rdm/djua6eaktvatttoxnu6e6qsqai'
+    op_env NETLIFY_AUTH_TOKEN 'op://LiveStore/Netlify LiveStore infra/credential'
+    op_env GITHUB_TOKEN 'op://LiveStore/GitHub LiveStore infra/credential'
+    op_env CLOUDFLARE_API_TOKEN 'op://Private/Cloudflare LiveStore/API Tokens/Alchemy'
+    op_env CLOUDFLARE_ACCOUNT_ID 'op://Private/Cloudflare LiveStore/Account ID'
 
     adopt_flag=""
     if [ "''${INFRA_ADOPT:-0}" = "1" ]; then
