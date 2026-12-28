@@ -38,7 +38,7 @@ For maintainers and contributors:
   ([#1778](https://github.com/livestorejs/livestore/pull/1778)).
 - **Full Setup:** The devenv shell provides `openssl`, so `test:unit` no longer
   depends on a system install; the setup guide clones over HTTPS and its stale
-  references are fixed (PR_LINK).
+  references are fixed ([#1779](https://github.com/livestorejs/livestore/pull/1779)).
 
 ## 0.5.1
 
