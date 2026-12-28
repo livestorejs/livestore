@@ -12,8 +12,9 @@ work, provide Node.js 24, Bun, and the exact pnpm version declared by
 ./scripts/bootstrap-minimal.sh
 ```
 
-The script verifies prerequisites and performs a frozen install; it never
-installs tools globally. Bun 1.3.13 is the known-good Docker realization.
+This is the recommended setup step: the script verifies prerequisites and
+performs a frozen install; it never installs tools globally. Bun 1.3.13 is the
+known-good Docker realization.
 The optional root `compose.yaml` supplies that toolchain in an exclusive
 bind-mounted checkout.
 
@@ -46,7 +47,7 @@ The authoritative boundary is
 
 Use the `mono` CLI for common workflows:
 
-- `devenv tasks run lint:full` / `devenv tasks run lint:full:fix` to run the linting checks
+- `devenv tasks run lint:full` / `devenv tasks run lint:full:fix` to run the linting checks (Full Setup; Minimal Setup commands are under "Linting" below)
 - `mono test <unit|integration|perf>` to run the tests
   - Some tests can take a while to run.
 - `mono ts [--watch] [--clean]` to build the TypeScript code
@@ -56,7 +57,21 @@ Use the `mono` CLI for common workflows:
 
 ## Testing
 
-- When working on specific Vitest tests, use the `vitest` CLI directly instead of `mono test` and make sure to target the specific test file and test name: e.g. `vitest run packages/@livestore/common/src/index.test.ts --testNamePattern "should be able to get the number of users"`.
+- When working on specific Vitest tests, use the `vitest` CLI directly instead of `mono test` and make sure to target the specific test file and test name: e.g. `pnpm exec vitest run packages/@livestore/common/src/schema/EventSequenceNumber.test.ts -t "toString/fromString roundtrip"`. (`pnpm exec` works in both setups; bare `vitest` is only on `PATH` inside `devenv shell`.)
+- Don't run root `vitest run` without a path: the root config's projects include the integration suites (web and Cloudflare adapters, DevTools, sync providers), several of which need browsers and the Full Setup.
+
+## Linting
+
+- Full Setup: `devenv tasks run lint:full` is the complete lint gate CI runs.
+- Minimal Setup runs the same binaries and flags for formatting, type-aware lint, and generated-file freshness:
+
+  ```bash
+  pnpm exec oxfmt --check packages tests scripts docs .github
+  pnpm exec oxlint -c .oxlintrc.json --import-plugin --deny-warnings --type-aware --tsconfig tsconfig.dev.json packages tests scripts docs .github
+  bun genie/generate.ts --check
+  ```
+
+  Regenerating after a `.genie.ts` edit (`dt genie:run`), the madge circular-import check, and Nix lint still need `devenv shell`.
 
 ## TypeScript
 
@@ -76,7 +91,7 @@ Use GitHub issues or an issue checklist for non-trivial work.
 ## Git
 
 - The default branch of this repository is `main`.
-- Before committing, run `devenv tasks run lint:full:fix` to auto-fix most linting errors. Make sure there are no type check/lint errors.
+- Before committing, run `devenv tasks run lint:full:fix` to auto-fix most linting errors (on Minimal Setup, run `pnpm exec oxfmt` on the touched paths plus the checks under "Linting"). Make sure there are no type check/lint errors.
 
 ### Branch Naming Conventions
 
@@ -88,7 +103,7 @@ Use GitHub issues or an issue checklist for non-trivial work.
 
 - Run the full test suite before pushing: `devenv tasks run test:run`
 - Ensure TypeScript compilation passes: `devenv tasks run ts:check`
-- Use `devenv tasks run lint:full:fix` to automatically fix formatting issues
+- Use `devenv tasks run lint:full:fix` to automatically fix formatting issues (Minimal Setup: see "Linting")
 
 ### Issues
 
