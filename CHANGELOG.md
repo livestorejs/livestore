@@ -27,6 +27,16 @@ Install the development build with `npm install @livestore/livestore@dev`.
   the crashing development release
   ([livestore-contrib#112](https://github.com/livestorejs/livestore-contrib/issues/112)).
 
+### Internal Changes
+
+For maintainers and contributors:
+
+- **Minimal Setup:** Format, lint and generated-file checks run without devenv and
+  are gated by the Docker oracle; the Compose image ships Git so the docs check
+  works there. README links to contributing, CONTRIBUTING links resolve on GitHub,
+  and the last stale effect-utils references are gone
+  ([#1778](https://github.com/livestorejs/livestore/pull/1778)).
+
 ## 0.5.1
 
 See the [documentation](https://docs.livestore.dev) for current features.
