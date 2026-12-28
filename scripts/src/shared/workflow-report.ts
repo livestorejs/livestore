@@ -1,9 +1,10 @@
 import { Effect, FileSystem, Schema } from '@livestore/utils/effect'
 
 /**
- * Marker prefix recognized by effect-utils' workflow-reporting collector.
- * Keep in sync with `workflowReportRecordLineMarker` in
- * `@overeng/genie/runtime/workflow-reporting/mod.ts`.
+ * Marker prefix for workflow-report record lines. The format came from effect-utils'
+ * workflow-reporting collector, which this repository no longer uses: no workflow
+ * here collects these records today, so they only surface in job logs (and in
+ * `WORKFLOW_REPORT_OUTPUT_FILE` when a caller sets it).
  */
 export const workflowReportRecordLineMarker = 'WORKFLOW_REPORT_V1: '
 
@@ -36,9 +37,8 @@ export interface WorkflowReportRecord {
  * — when `WORKFLOW_REPORT_OUTPUT_FILE` is set — append the same marker line to
  * that file so the workflow step can upload it as an artifact.
  *
- * This mirrors the effect-utils Netlify deploy pattern: emit canonical records
- * from the CLI so the collector job can aggregate them without re-parsing
- * CLI-specific log formats.
+ * Emitting canonical records keeps deploy output machine-readable, so a future
+ * collector can aggregate them without re-parsing CLI-specific log formats.
  */
 export const emitWorkflowReportRecord = (record: WorkflowReportRecord) =>
   Effect.gen(function* () {

@@ -204,8 +204,9 @@ export const livestoreOxlintRules = {
 }
 
 /**
- * LiveStore-specific overrides (without overeng rules).
- * Based on effect-utils overrides but excluding overeng/* rules.
+ * LiveStore-specific per-path overrides, originally derived from the effect-utils
+ * overrides. They may toggle the vendored `overeng/*` rules (see `scripts/oxlint/`)
+ * like any other rule.
  */
 export const livestoreOxlintOverrides = [
   // CommonJS files legitimately use require/module.exports

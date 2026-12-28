@@ -42,25 +42,37 @@ identical tool closures
 | Vite application build | Required | Required |
 | Local Wrangler build | Required | Required |
 | Docs source check | Required | Required |
+| Format and type-aware lint (oxfmt, oxlint) | Required | Required |
+| Generated-file freshness check | Required | Required |
 | Use committed SQLite distribution | Required | Required |
 | Browser and Playwright tests | Not provided | Required |
 | Full docs build, including diagrams | Not provided | Required |
 | Genie regeneration | Not provided | Required |
+| Circular-import and Nix lint (rest of `lint:full`) | Not provided | Required |
 | wa-sqlite rebuild | Not provided | Required |
 | Release and infrastructure operations | Not provided | Required |
 
 ## Minimal Setup
 
-The optional host-native diagnostic is `scripts/bootstrap-minimal.sh`. It verifies
-Node.js major 24, Bun, and the exact pnpm version declared by
+The recommended host-native setup step is `scripts/bootstrap-minimal.sh`. It
+verifies Node.js major 24, Bun, and the exact pnpm version declared by
 `package.json#packageManager`, then runs a frozen workspace install. It never
 installs or upgrades tools globally. Bun 1.3.13 is the known-good version in
 the Docker oracle; the host admission contract requires Bun to be present but
 does not impose that exact version.
 
-Developers may run the equivalent install directly after checking the same
-prerequisites. The bootstrap establishes dependency readiness only; it does
-not claim that TypeScript, tests, docs, or the full CI bar have passed.
+The bootstrap stays optional (LS.DEL.COMP.DEV-R07): developers may run the
+equivalent install directly after checking the same prerequisites. The
+bootstrap establishes dependency readiness only; it does not claim that
+TypeScript, tests, docs, or the full CI bar have passed.
+
+The format, lint, and generated-file rows use the same repository-pinned
+binaries and flags as the corresponding Full Setup tasks (`lint:check:format`,
+`lint:check:oxlint`, `lint:check:genie`); only their invocation differs.
+`bun genie/generate.ts --check` reports stale outputs without writing them.
+Regenerating after a `.genie.ts` edit, the circular-import check, and Nix
+formatting remain Full Setup work, so `devenv tasks run lint:full` stays the
+complete lint gate.
 
 Committed SQLite distribution artifacts make ordinary use and TypeScript
 changes possible. Rebuilding those artifacts crosses into Full Setup (Nix + devenv)
@@ -70,17 +82,20 @@ The optional root `Dockerfile` is the executable cold-start contract and a
 familiar alternative when host tooling is undesirable. It starts from the
 official Node 24 image, copies the Bun binary from the pinned official Bun
 image, installs the pnpm version declared by `package.json#packageManager`
-directly, invokes the shared bootstrap, and runs the finite capability set in
-the table above. It does not
-install Nix, a browser, Genie, Git history, release credentials, or
-infrastructure tools.
+directly, installs the Git CLI with CA certificates, invokes the shared
+bootstrap, and runs every Minimal Setup check in the table above. It does not
+install Nix, a browser, Git history, release credentials, or infrastructure
+tools.
 
 Documentation source links resolve branch authority in this order:
 `GITHUB_BRANCH_NAME`, `GITHUB_HEAD_REF`, `GITHUB_REF_NAME`, then the current
 Git branch. Resolution fails with an actionable error when none is available.
 Because the Docker context intentionally excludes Git metadata, the Dockerfile
-explicitly sets `GITHUB_BRANCH_NAME=main`; it does not hide that authority in a
-source-code default.
+explicitly sets `GITHUB_BRANCH_NAME=main` for its build; it does not hide that
+authority in a source-code default. The image's Git CLI lets the Compose shell
+resolve the bind-mounted checkout's branch instead. A linked Git worktree whose
+common directory lies outside the bind mount cannot be resolved inside the
+container; set `GITHUB_BRANCH_NAME` there.
 
 The optional root `compose.yaml` makes the same image interactive. The `development`
 service bind-mounts the current checkout at `/workspace`, uses the caller's
@@ -109,7 +124,9 @@ changes (LS.DEL.COMP.DEV-R03, R05, R06).
 The boundary is intentionally finite. Requests to add another tool or special
 case first become clean-environment experiments; recurring contributor friction
 is evidence for revising the boundary rather than triggering ad hoc expansion
-(LS.DEL.COMP.DEV-R08).
+(LS.DEL.COMP.DEV-R08). The format, lint, generated-file check, and Compose Git
+admissions rest on
+[experiment 0004](./.experiments/0004-minimal-lint-and-compose-git.md).
 
 ## Full Setup (Nix + devenv)
 

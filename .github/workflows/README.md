@@ -234,14 +234,18 @@ The shared capacity policy uses explicit `job.priority` runner features. Lower
 numbers start first among waiting jobs; running jobs are not preempted. Priorities
 reserve no capacity and apply independently to Linux and macOS pools.
 
-| Priority | Work                                                                      |
-| -------- | ------------------------------------------------------------------------- |
-| 1        | effect-utils required CI, delivery verification, releases and deployments |
-| 2        | Smalltalk, PTY and similar tooling dependencies: equivalent delivery work |
-| 3        | LiveStore delivery work                                                   |
-| 4        | effect-utils background work                                              |
-| 5        | Smalltalk and tooling background work                                     |
-| 6        | LiveStore background work                                                 |
+| Priority | Work                                                                                 |
+| -------- | ------------------------------------------------------------------------------------ |
+| 1        | Shared toolchain repositories: required CI, delivery verification, releases, deploys |
+| 2        | Smalltalk, PTY and similar tooling dependencies: equivalent delivery work            |
+| 3        | LiveStore delivery work                                                              |
+| 4        | Shared toolchain repositories: background work                                       |
+| 5        | Smalltalk and tooling background work                                                |
+| 6        | LiveStore background work                                                            |
+
+LiveStore only uses priorities 3 and 6. The other rows belong to repositories
+outside LiveStore that share the same Namespace capacity; they are listed so the
+relative queue position of LiveStore jobs is clear.
 
 LiveStore's `namespaceRunner` helper defaults to delivery priority 3. Required
 checks and their prerequisites, main verification, release orchestration,
