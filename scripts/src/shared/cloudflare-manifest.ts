@@ -1,15 +1,5 @@
 import { Schema } from '@livestore/utils/effect'
-
-export const CloudflareDomainSchema = Schema.Struct({
-  /** Apex domain managed in DNS (e.g. `livestore.dev`). */
-  domain: Schema.String,
-  /** Host label to bind under the apex (e.g. `web-todomvc` or `dev.web-todomvc`). */
-  name: Schema.String,
-  /** Which environment the domain represents so deploy + DNS can scope correctly. */
-  scope: Schema.Literals(['prod', 'dev']),
-})
-
-export type CloudflareDomain = typeof CloudflareDomainSchema.Type
+import { getExampleDeployment } from '@local/shared'
 
 export const CloudflareExampleSchema = Schema.Struct({
   /**
@@ -19,7 +9,8 @@ export const CloudflareExampleSchema = Schema.Struct({
   slug: Schema.String,
   /**
    * Cloudflare Worker name prefix. The deploy command appends `-dev` or a preview suffix when needed.
-   * Example: `example-web-todomvc`.
+   * Example: `example-web-todomvc`. The Worker is served at
+   * `https://<worker-name>.<workers-subdomain>.workers.dev`; there are no custom domains.
    */
   workerName: Schema.String,
   /** Path from repo root to the example (used as `cwd` for build/deploy). */
@@ -27,8 +18,10 @@ export const CloudflareExampleSchema = Schema.Struct({
   /** Subfolder under `dist/` where the worker build (including `wrangler.json`) lands. */
   buildOutputDir: Schema.String,
   /**
-   * Durable Object class names exported by the Worker so migrations and bindings stay in sync.
-   * Example: `['SyncBackendDO']`.
+   * Durable Object class names the Worker binds, e.g. `['SyncBackendDO']`. Descriptive only: the
+   * deploy takes bindings and migrations from the example's `wrangler.toml` (via the `wrangler.json`
+   * the Vite Cloudflare plugin generates), and `cloudflare-manifest.test.ts` keeps this list equal
+   * to the classes bound there.
    */
   durableObjects: Schema.Array(Schema.String),
   /**
@@ -40,23 +33,22 @@ export const CloudflareExampleSchema = Schema.Struct({
     dev: Schema.String,
     preview: Schema.String,
   }),
-  /**
-   * List of DNS domains that should point at the Worker. Prod/dev scopes are filtered
-   * based on the deploy target so the DNS command updates the right records.
-   */
-  domains: Schema.Array(CloudflareDomainSchema),
 })
 
 export type CloudflareExample = typeof CloudflareExampleSchema.Type
 
 /**
- * Manifest describing how each example maps to Cloudflare Workers and domains.
- * Used by the examples deploy workflow to orchestrate builds, deploys, and DNS updates.
+ * Manifest describing how each example maps to Cloudflare Workers.
+ * Used by the examples deploy workflow to orchestrate builds and deploys.
+ *
+ * Examples linked from the docs take their Worker name from `@local/shared`'s
+ * `exampleDeployments`, which owns the public demo URLs, so the deployed Worker and the
+ * linked URL cannot drift apart.
  */
 export const cloudflareExamples: readonly CloudflareExample[] = [
   {
     slug: 'web-linearlite',
-    workerName: 'example-web-linearlite',
+    workerName: getExampleDeployment('web-linearlite').workerName,
     repoRelativePath: 'examples/web-linearlite',
     buildOutputDir: 'server',
     durableObjects: ['SyncBackendDO'],
@@ -65,14 +57,10 @@ export const cloudflareExamples: readonly CloudflareExample[] = [
       dev: 'dev',
       preview: 'preview',
     },
-    domains: [
-      { domain: 'livestore.dev', name: 'web-linearlite', scope: 'prod' },
-      { domain: 'livestore.dev', name: 'dev.web-linearlite', scope: 'dev' },
-    ],
   },
   {
     slug: 'web-todomvc',
-    workerName: 'example-web-todomvc',
+    workerName: getExampleDeployment('web-todomvc').workerName,
     repoRelativePath: 'examples/web-todomvc',
     buildOutputDir: 'example_web_todomvc',
     durableObjects: [],
@@ -81,30 +69,23 @@ export const cloudflareExamples: readonly CloudflareExample[] = [
       dev: 'dev',
       preview: 'preview',
     },
-    domains: [
-      { domain: 'livestore.dev', name: 'web-todomvc', scope: 'prod' },
-      { domain: 'livestore.dev', name: 'dev.web-todomvc', scope: 'dev' },
-    ],
   },
   {
     slug: 'web-todomvc-script',
+    // Not linked from the docs, so it has no `exampleDeployments` entry.
     workerName: 'example-web-todomvc-script',
     repoRelativePath: 'examples/web-todomvc-script',
     buildOutputDir: 'example_web_todomvc_script',
-    durableObjects: [],
+    durableObjects: ['SyncBackendDO'],
     aliases: {
       prod: 'prod',
       dev: 'dev',
       preview: 'preview',
     },
-    domains: [
-      { domain: 'livestore.dev', name: 'web-todomvc-script', scope: 'prod' },
-      { domain: 'livestore.dev', name: 'dev.web-todomvc-script', scope: 'dev' },
-    ],
   },
   {
     slug: 'web-todomvc-sync-cf',
-    workerName: 'example-web-todomvc-sync-cf',
+    workerName: getExampleDeployment('web-todomvc-sync-cf').workerName,
     repoRelativePath: 'examples/web-todomvc-sync-cf',
     buildOutputDir: 'example_web_todomvc_sync_cf',
     durableObjects: ['SyncBackendDO'],
@@ -113,10 +94,6 @@ export const cloudflareExamples: readonly CloudflareExample[] = [
       dev: 'dev',
       preview: 'preview',
     },
-    domains: [
-      { domain: 'livestore.dev', name: 'web-todomvc-sync-cf', scope: 'prod' },
-      { domain: 'livestore.dev', name: 'dev.web-todomvc-sync-cf', scope: 'dev' },
-    ],
   },
 ]
 
