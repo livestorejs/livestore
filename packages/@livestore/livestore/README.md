@@ -39,6 +39,10 @@ If you’d like to learn more about how LiveStore works under the hood, feel fre
 - [Date Modeling](https://docs.livestore.dev/data-modeling/)
 - [Technology comparison](https://docs.livestore.dev/evaluation/technology-comparison/)
 
+## Contributing
+
+Contributions are welcome. Start with the [contributing guide](https://github.com/livestorejs/livestore/blob/main/CONTRIBUTING.md), then set up the repository with the [Minimal Setup](https://dev.docs.livestore.dev/sustainable-open-source/contributing/minimal-setup/), which covers most TypeScript contributions without Nix.
+
 ## License
 
 Livestore is licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
