@@ -9,7 +9,12 @@ Draft.
 
 ## Mechanics
 
-- Index backend: Mixedbread vector store.
+- Index backend: one Mixedbread vector store per docs surface, declared in the
+  infrastructure stack (`.infra/alchemy/`), which also projects each store id
+  and the API key onto the surface's Netlify site and into the sync
+  workflows' secrets
+  ([infrastructure spec](../../03-delivery/04-infrastructure/spec.md)). Store
+  *contents* are runtime data written by the syncs below.
 - Dev index: `.github/workflows/sync-docs.yml` syncs on every push touching
   `docs/` (LS.DOCS.SEARCH-R01).
 - Production index: synced by the stable-release deploy flow

@@ -132,7 +132,7 @@ if (import.meta.main) {
     'examples/x/.env.local',
     'examples/x/secrets/example.test.ts',
     'packages/x/credentials/config.json',
-    '.infra/iac/netlify/env.tf',
+    '.infra/alchemy/alchemy.run.ts',
     '.github/CODEOWNERS',
     '.github/repo-settings.json',
     '.github/code-owner-review.json',

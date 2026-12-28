@@ -228,6 +228,19 @@ It runs on pushes to `main` that touch docs content and can also be dispatched
 manually. It is separate from the docs build/deploy jobs in `ci.yml`: CI verifies
 and deploys the website, while this workflow updates the external search index.
 
+The store ids and the `MXBAI_API_KEY` it reads are projections written by the
+infrastructure stack (`.infra/alchemy/`); rotate the key there, not here.
+
+## `infra-drift.yml`
+
+Checks the Alchemy infrastructure stack in `.infra/alchemy/`. PRs touching the
+stack get an offline type-check and provider tests (`dt infra:check`) and, for
+same-repository PRs, a read-only `alchemy plan` against the `prod` stage. A
+weekday schedule and pushes to `main` run `alchemy drift`, which fails the job
+when live resources diverge from the last deploy. The workflow never deploys;
+deploys run from an operator machine (`dt infra:deploy`), see
+[`.infra/alchemy/README.md`](../../.infra/alchemy/README.md).
+
 ## Namespace queue priorities
 
 The shared capacity policy uses explicit `job.priority` runner features. Lower

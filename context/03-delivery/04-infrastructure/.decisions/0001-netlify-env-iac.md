@@ -1,6 +1,8 @@
 # Netlify environment-variable IaC — key decisions
 
-Status: accepted (2026-07-27 interview).
+Status: accepted (2026-07-27 interview). Its ownership and state sections are
+superseded by [0002](./0002-alchemy-stack.md) once that is accepted; the
+OpenTofu configuration it describes was removed with the move to Alchemy.
 
 Evidence: the committed state was decrypted and inspected on 2026-07-27. Both
 imported resources carry `secret_values: absent`; the only value present is the

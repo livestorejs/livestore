@@ -10,89 +10,103 @@ Draft.
 
 ## Declared-State Layout (LS.DEL.INFRA-R01)
 
-Declared state lives under `.infra/iac/<provider>/`, one directory per provider
-account, written in OpenTofu (HCL). A provider directory owns the resources of
-exactly one account, so account boundaries are visible in the tree rather than
-encoded in configuration.
+Declared state is one [Alchemy](https://alchemy.run) stack, `LivestoreInfra`,
+in `.infra/alchemy/` (entry point `alchemy.run.ts`), with a single stage,
+`prod`. The stack is a standalone pnpm root rather than a workspace member
+because Alchemy needs a newer Effect minor than the workspace pins. Where
+Alchemy ships no provider (Netlify, Mixedbread), a minimal in-repo provider in
+`.infra/alchemy/src/` covers exactly the declared resource types, with offline
+lifecycle tests. See [.decisions/0002-alchemy-stack.md](./.decisions/0002-alchemy-stack.md).
 
-Operator entry points are devenv tasks, never bare `tofu` invocations, so that
-credential injection cannot be skipped:
+Operator entry points are devenv tasks, never bare `alchemy` invocations, so
+that credential resolution and the stage pin cannot be skipped. The stack
+itself refuses every stage other than `prod`.
 
-- `dt infra:<provider>:plan` — read-only; reports drift between declared and
-  live state.
-- `dt infra:<provider>:apply` — converges live state onto the declaration.
+- `dt infra:check` — offline type-check and provider tests; no credentials.
+- `dt infra:plan` — read-only; the declared-versus-deployed diff.
+- `dt infra:deploy` — converges live state onto the declaration.
+- `dt infra:drift` — re-reads every deployed resource; exit 2 on drift.
 
-## Ownership Model — Adopt, Never Recreate (LS.DEL.INFRA-R04)
+CI (`.github/workflows/infra-drift.yml`) runs `check` on PRs, `plan` on
+same-repository PRs, and `drift` on a weekday schedule and on pushes to `main`.
+CI never deploys: the credential values it holds are projections of 1Password,
+not its source (`LS.DEL.INFRA-R03`).
 
-Resources that already exist are brought under declared state by import, not by
-creation. The acceptance signal for an adoption is a `plan` that reports no
-changes: the declaration matches reality exactly, so ownership transfers without
-a write to the live system.
+## State (LS.DEL.INFRA-R02)
+
+State lives in the LiveStore Cloudflare account, in Alchemy's Cloudflare state
+store: a Worker backed by a SQLite Durable Object, whose bearer token and
+encryption key are held in the account's Secrets Store. Nothing about state is
+committed to the repository.
+
+State does carry secret values — the declaration owns the Mixedbread key (see
+below) — and they are encrypted at rest by the store. That is acceptable only
+because state is off the repository: `LS.DEL.INFRA-R02` forbids even committed
+ciphertext, since history is permanent and a passphrase rotation cannot
+retract it.
+
+The store is provisioned once from an operator machine (`alchemy state
+bootstrap`); in CI a missing store fails the run rather than being created as
+a side effect.
+
+## Ownership Model (LS.DEL.INFRA-R04)
+
+Resources that already exist are brought under declared state by adoption, not
+recreation. A provider's `read` reports a live resource found without prior
+state as *unowned*, so taking it over needs an explicit `--adopt` on a reviewed
+plan and never happens silently. The acceptance signal for an adoption is a
+following `plan` with no changes.
 
 Declarations are scoped to the narrowest resource that expresses the intent. A
-configuration that manages a site's environment variables declares only those
-variables and refers to the site by literal identifier — it does not declare the
-site, and does not read it through a data source. This makes disruption of the
-surrounding resource structurally impossible rather than merely unlikely.
+declaration that manages a site's environment variables or domain claims refers
+to the site by literal identifier and never creates, replaces, or deletes it;
+DNS records are declared individually and the zone never is. Removing a
+site-domain declaration releases management without editing the site.
 
-Where a provider treats a value as write-only — accepted on write, never
-returned on read — the declaration owns the resource's *shape* (existence,
-scopes, contexts) and not its value. The value is governed by
-`LS.DEL.INFRA-R03` instead. See
-[.decisions/0001-netlify-env-iac.md](./.decisions/0001-netlify-env-iac.md).
+Resources whose loss is costly — the search stores (index contents and the id
+every consumer reads), the docs domain claims, the DNS records — carry a
+`protect` removal policy: a plan that would replace or delete them fails before
+anything is applied.
 
-Ignoring a write-only value costs more observability than it appears to.
-Declaring the value ignored suppresses the whole attribute, so structure carried
-alongside it — which contexts exist — stops being compared, and a removed
-context reads as no drift at all. Verified: deleting a context from a live
-secret variable left `plan` reporting `No changes`.
+### Write-only values
 
-A declaration that cannot see part of what it owns must say so and compensate,
-rather than let the gap sit behind a green check. The drift task therefore
-asserts the ignored shape directly against the provider API after planning —
-that the variable is still stored as a secret, with the expected scopes and the
-expected set of contexts. Only the values themselves remain unverifiable, which
-is inherent: they are write-only.
+The Netlify API and GitHub Actions accept secret values on write and never
+return them, and Netlify returns the `dev` context of a secret in plaintext
+([.reference/netlify-env-var-behaviour.md](./.reference/netlify-env-var-behaviour.md)).
+The providers therefore:
 
-## Secret Handling (LS.DEL.INFRA-R02, LS.DEL.INFRA-R03)
+- persist shape only for secrets — existence, secret-ness, scopes, contexts —
+  so a removed context or a secret turned into plain configuration is drift;
+- write a secret value whenever the declared value differs from the last
+  deployed one, and on adoption;
+- never copy a value returned by a read into attributes, and never put a
+  response body into an error.
 
-Credential values are resolved from 1Password at run time and injected as
-process environment, never read from a file in the working tree. Declarations
-reference secrets by variable, so the configuration is complete and reviewable
-without containing a secret.
+An out-of-band overwrite of a secret value with a different value stays
+invisible to drift detection. That is inherent to write-only values; it is
+bounded by every deploy rewriting the value from 1Password.
 
-### State carries no secret
+## Secret Handling (LS.DEL.INFRA-R03, LS.DEL.INFRA-R06)
 
-Declared state is committed to the repository, so the governing rule is that
-**state must contain no secret material**. This is a property to preserve, not
-a compromise to tolerate: an adopt-only declaration of a write-only value
-produces state describing shape alone, and non-secret attributes are public by
-definition.
+1Password holds every credential value. The deploy tasks resolve them through
+`op-proxy` at run time and pass them as process environment; nothing is read
+from a file in the working tree.
 
-Encryption of the committed state is defence in depth, not the mechanism that
-satisfies `LS.DEL.INFRA-R02`. Because the repository is permanent
-(`LS.DEL.INFRA-A01`), encrypting a committed secret would only convert an
-immediate disclosure into an offline attack against a passphrase, and a
-passphrase rotation could never undo it — history keeps the ciphertext. The
-requirement is met by the state being empty of secrets, and the encryption
-exists so that a mistake is survivable rather than immediate.
+The Mixedbread API key has exactly one source and every copy of it is written
+by the stack from that source:
 
-Two consequences follow, and both are ordering rules:
+| Projection | Resource |
+| --- | --- |
+| `MXBAI_API_KEY` GitHub Actions secret (sync-docs, deploy-prod search) | `GitHub.Secret` |
+| `MXBAI_API_KEY` on `livestore-docs` and `livestore-docs-dev` (Netlify secret) | `Netlify.EnvVar` |
 
-- **Remote state is required before the first secret-bearing resource is
-  declared, not after.** Where a resource's state would carry secret material,
-  state moves out of the repository first. Afterwards is too late: the commit
-  is already permanent. The intended backend is a Cloudflare R2 bucket, whose
-  enablement is an account-level human action —
-  [.reference/cloudflare-r2-enablement.md](./.reference/cloudflare-r2-enablement.md).
-- **A resource is adopted only if its live values are not themselves secret.**
-  Import writes non-secret values into state verbatim, so adopting a credential
-  that a provider holds as ordinary configuration would publish it. Where a
-  live resource stores a credential unprotected, it moves to the provider's
-  secret mechanism *before* adoption, never after.
+The vector store ids are not credentials; they are derived from the declared
+stores and projected the same way (`MXBAI_VECTOR_STORE_ID` on each site,
+`MXBAI_VECTOR_STORE_ID_{PROD,DEV}` Actions secrets).
 
-A rotation is a supervised act for the same reason: it writes a secret value
-into state, so the resulting state is not committed.
+A rotation is: replace the value in 1Password, `dt infra:deploy`, rebuild both
+docs sites (Netlify bakes env vars into the build), revoke the old key. The
+runbook is `.infra/alchemy/README.md`.
 
 ## Provider Surfaces
 
@@ -102,8 +116,12 @@ into state, so the resulting state is not committed.
 | `livestore.dev` hand-authored DNS | Netlify (zone is Netlify-hosted) | yes |
 | Docs custom domains | Netlify | yes |
 | `livestore.dev` `NETLIFY`-type records | Netlify | indirectly — see below |
-| Docs search index | Mixedbread | no |
+| Docs search stores | Mixedbread | yes (contents are runtime data, not declared) |
+| Mixedbread-derived Actions secrets | GitHub | yes |
+| State store | Cloudflare (Worker, Durable Object, Secrets Store) | bootstrapped by Alchemy, outside the stack |
 | Examples hosting | Cloudflare Workers | no |
+| Docs sites themselves, deploys | Netlify | no (deploy mechanics, `02-release`) |
+| Repository rulesets, fork-PR approval | GitHub | separately, via `repo-settings.yml` |
 | CI runners | Namespace, GitHub-hosted | no |
 | Community bot | Discord | not in this repository |
 
