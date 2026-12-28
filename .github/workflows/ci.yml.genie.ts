@@ -113,7 +113,12 @@ export default githubWorkflow({
         },
         {
           name: 'Verify minimal development setup',
-          run: 'docker build --tag livestore-minimal-dev:ci .',
+          /**
+           * The gate is the build's outcome; nothing consumes the image. `cacheonly` still runs every
+           * Dockerfile step but skips compressing and unpacking the multi-GB node_modules layer, which
+           * took ~150-225s of the ~260s job and made it the PR critical path.
+           */
+          run: 'docker build --output type=cacheonly .',
         },
       ],
     },
