@@ -75,6 +75,11 @@ export type PrSnapshotPackJobOptions = PrSnapshotSharedOptions & {
   readonly validatorTestPath?: string
   /** Runner for the untrusted pack job. */
   readonly runsOn: WorkflowJob['runs-on']
+  /**
+   * `actions/checkout`'s `submodules` input for the PR-head checkout, for consumers whose build
+   * needs a submodule (e.g. livestore-contrib's pinned core). Omitted by default.
+   */
+  readonly submodules?: boolean | 'recursive'
 }
 
 export type PrSnapshotReleaseJobsOptions = PrSnapshotSharedOptions & {
@@ -96,6 +101,7 @@ export const prSnapshotPackJob = (opts: PrSnapshotPackJobOptions) => {
     setupStepsAfterCheckout,
     packTask,
     runsOn,
+    submodules,
   } = opts
   return {
     [prSnapshotPackJobId]: {
@@ -115,6 +121,7 @@ export const prSnapshotPackJob = (opts: PrSnapshotPackJobOptions) => {
           with: {
             ref: '${{ github.event.pull_request.head.sha }}',
             'persist-credentials': false,
+            ...(submodules === undefined ? {} : { submodules }),
           },
         },
         ...setupStepsAfterCheckout,

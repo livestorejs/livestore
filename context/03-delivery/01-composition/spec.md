@@ -130,6 +130,10 @@ LS.DEL.COMP-R19, [decision 0002](./.decisions/0002-self-owned-tooling.md)):
 
 Generated outputs are committed. `dt genie:run` regenerates them and
 `lint:check:genie` fails CI when an output is stale.
+The rendering contract (oxfmt formatting, generated-file header, stale
+check) lives in `runGenie` (`genie/lib/runner.ts`); `genie/generate.ts` only
+passes the repository root, so contrib renders its own root through the same
+function.
 
 Core defines `ts:check` and `ts:build` locally. Both run `@effect/tsgo` from
 the workspace over `tsconfig.dev.json` after dependency installation
@@ -148,8 +152,9 @@ package manifest.
 | pnpm workspace    | contrib-local package/example manifest plus core helpers        |
 | package manifests | contrib-local package manifest plus core helpers                |
 | tsconfig          | contrib-local workspace shape plus core helpers                 |
+| generator runner  | core `runGenie` over contrib's own root                         |
 | oxlint/oxfmt      | core base config plus contrib-local ignores                     |
-| labels/settings   | core label catalog plus contrib-local labels                    |
+| labels/settings   | core `baseLabelSet` plus contrib-local labels                   |
 | CI workflow       | core workflow helpers and setup atoms                           |
 
 Contrib's `genie/repo.ts` imports core helpers by relative path

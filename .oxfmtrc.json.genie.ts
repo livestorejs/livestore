@@ -1,7 +1,7 @@
 import { oxfmtConfig } from './genie/lib/config-files.ts'
 
 /** Formatting baseline shared with the overengineeringstudio repos (formerly from effect-utils). */
-const baseOxfmtOptions = {
+export const baseOxfmtOptions = {
   semi: false,
   singleQuote: true,
   printWidth: 100,
@@ -17,10 +17,26 @@ const baseOxfmtOptions = {
 } as const
 
 /**
- * Baseline ignores: generated PR-snapshot validator scripts (kept byte-identical to their
- * templates), dependency/build output, and generated JSON manifests whose layout the generator owns.
+ * LiveStore formatting options, shared with livestore-contrib: the baseline above with LiveStore's
+ * 120-character width and `@livestore/` import group.
  */
-const baseOxfmtIgnorePatterns = [
+export const livestoreOxfmtOptions = {
+  ...baseOxfmtOptions,
+  // LiveStore uses 120 char width (base is 100)
+  printWidth: 120,
+  // Override import sorting for livestore packages
+  experimentalSortImports: {
+    ...baseOxfmtOptions.experimentalSortImports,
+    internalPattern: ['@livestore/', '@local/'],
+  },
+} as const
+
+/**
+ * Baseline ignores, shared with livestore-contrib: generated PR-snapshot validator scripts (kept
+ * byte-identical to their templates), dependency/build output, and generated JSON manifests whose
+ * layout the generator owns. Repo-specific paths stay in each repository's own list.
+ */
+export const baseOxfmtIgnorePatterns = [
   '**/.github/scripts/pr-snapshot-artifact.mjs',
   '**/.github/scripts/pr-snapshot-artifact.test.mjs',
   '**/node_modules/**',
@@ -37,19 +53,10 @@ const baseOxfmtIgnorePatterns = [
   '**/package.json',
   '**/tsconfig.json',
   '**/tsconfig.*.json',
-]
+] as const
 
 export default oxfmtConfig({
-  ...baseOxfmtOptions,
-
-  // LiveStore uses 120 char width (base is 100)
-  printWidth: 120,
-
-  // Override import sorting for livestore packages
-  experimentalSortImports: {
-    ...baseOxfmtOptions.experimentalSortImports,
-    internalPattern: ['@livestore/', '@local/'],
-  },
+  ...livestoreOxfmtOptions,
 
   ignorePatterns: [
     ...baseOxfmtIgnorePatterns,
