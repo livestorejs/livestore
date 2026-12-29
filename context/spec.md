@@ -71,7 +71,7 @@ context/                     root: LiveStore the product (this node)
     01-collaboration/        day-to-day human/agent collaboration model
     02-community/            public community surfaces + support expectations
       01-contributor-meetings/ schedule, public meeting page, calendar publication
-  06-sustainability/         licensing, sponsorship, commercial surfaces,
+  06-sustainability/         licensing, funding, commercial surfaces,
                              brand
 ```
 
@@ -88,7 +88,7 @@ kinds (e.g. `04-docs/` vs `05-contributing/`) is reading order only.
 | `03-delivery/` | Repo topology, package composition, release/versioning, artifact flows | `context/repo-architecture/`, `context/devtools-artifact-release/`, `contributor-docs/{package-release,release-workflows,dependency-management,wa-sqlite-management}` |
 | `04-docs/` | Derivation rule (docs follow VRS), snippets/diagrams policy, examples as learning surface | `contributor-docs/docs/*`, examples policy |
 | `05-contributing/` | Collaboration model, RFC process + fold-in rule, governance, community surfaces | `contributor-docs/rfcs/index.md`, `CONTRIBUTING.md` (as canonical source) |
-| `06-sustainability/` | License policy, sponsorship/funding model, commercial surfaces | `docs/sustainable-open-source/*` (as canonical source) |
+| `06-sustainability/` | License policy, funding model, commercial surfaces | `docs/sustainable-open-source/*` (as canonical source) |
 
 ## Node Conventions
 
