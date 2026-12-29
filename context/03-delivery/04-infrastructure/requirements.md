@@ -2,7 +2,7 @@
 
 Role: owns which third-party providers and accounts LiveStore depends on, how
 their desired state is declared, and how credentials are handled. Deploy
-*mechanics* stay with [02-release](../02-release/requirements.md) (`LS.DEL.REL-*`);
+_mechanics_ stay with [02-release](../02-release/requirements.md) (`LS.DEL.REL-*`);
 what the docs site must operationally serve stays with
 [04-docs/03-operations](../../04-docs/03-operations/requirements.md); the
 Cloudflare sync-backend design stays with
@@ -13,11 +13,14 @@ node answers "who owns the account and where does its configuration live", not
 ## Context
 
 Builds on the parent [requirements.md](../requirements.md). Grounded in
-`.infra/iac/`, `.github/workflows/` (Namespace-hosted runners, Netlify docs
-deploy, Cloudflare Workers example deploys), and the `dt infra:*` devenv tasks.
+`.infra/alchemy/` (the `LivestoreInfra` Alchemy stack),
+`.github/workflows/` (Namespace-hosted runners, Netlify docs deploy, Cloudflare
+Workers example deploys, the dispatched infra workflow), and the `dt infra:*`
+devenv tasks.
 
-These requirements describe the target state. Today only the `livestore-docs`
-Netlify environment variables are declared; the gap is tracked in
+These requirements describe the target state. Today the docs search stores,
+the docs sites' search env vars and custom domains, and the hand-authored
+`livestore.dev` DNS records are declared; the remaining gap is tracked in
 [.delta/DELTA-002-infrastructure-largely-undeclared.md](./.delta/DELTA-002-infrastructure-largely-undeclared.md).
 
 ## Assumptions
@@ -72,4 +75,7 @@ Netlify environment variables are declared; the gap is tracked in
   `MXBAI_API_KEY` GitHub Actions secret, and the Netlify environment variable —
   and the Netlify copy is deliberately never read back (secret values are
   write-only in the Netlify API). How projection drift is detected, or why
-  detecting it is unnecessary, is undecided.
+  detecting it is unnecessary, is undecided. Today it is bounded, not
+  detected: every rotation rewrites both copies from 1Password
+  (`dt infra:push-key`, then a dispatched deploy), and a stale Actions secret
+  surfaces as a 401 in the next docs index sync.
