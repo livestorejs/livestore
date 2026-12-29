@@ -75,9 +75,12 @@ let
       adopt_flag="--adopt"
     fi
     # CI has no prompt to answer; a dispatched deploy is the reviewed approval.
+    # (`state bootstrap` takes no `--yes`; it gets `--no-input` instead.)
     yes_flag=""
+    no_input_flag=""
     if [ "''${CI:-}" = "true" ]; then
       yes_flag="--yes"
+      no_input_flag="--no-input"
     fi
     alchemy() { ${pnpm} exec alchemy "$@"; }
   '';
@@ -517,7 +520,7 @@ in
       description = "Provision the Alchemy state store in the LiveStore Cloudflare account (one-off)";
       exec = ''
         ${alchemyPreamble}
-        alchemy state bootstrap $yes_flag
+        alchemy state bootstrap $no_input_flag
       '';
     };
 
