@@ -24,8 +24,9 @@ surface per LS-R15).
   adapters, sync provider, docs, examples) is licensed Apache-2.0.
 - **LS.SUST-R02 No sponsorship:** The project accepts no sponsorship and is
   funded neither by venture capital nor by a first-party hosting service.
-  No feature or community space depends on payment.
-  `refines: LS-A05`
+  No feature or community space depends on payment. This does not
+  cover design partnerships (docs `misc/design-partners`).
+  `refines: LS-A05` Adopted 2026-12-29.
 - **LS.SUST-R03 Free devtools access:** Devtools are available to everyone
   without a license, trial, sponsorship, or sign-in requirement.
 - **LS.SUST-R04 No hosting lock-in:** Sync is served via partner services

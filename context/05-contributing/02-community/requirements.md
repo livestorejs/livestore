@@ -17,7 +17,8 @@ docs pages are derived views of this node (LS-R15).
   Adopted 2026-07-16 (interview).
 - **LS.CONTRIB.COMM-R02 Best-effort support:** Support is community-based
   and best-effort; no response-time commitment and no sponsor tier exists
-  (`../../06-sustainability/` LS.SUST-R02). Adopted 2026-07-16 (interview).
+  (`../../06-sustainability/` LS.SUST-R02). Adopted 2026-07-16
+  (interview), sponsor tier removed 2026-12-29.
 - **LS.CONTRIB.COMM-R03 Derived community pages:** The docs `misc/community`
   page and the community/support claims in the docs FAQ derive from this
   node and must not contradict it. `refines: LS-R15` Adopted 2026-07-16
