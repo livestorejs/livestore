@@ -7,7 +7,7 @@ surfaces.
 ## Context
 
 Builds on the root [requirements.md](../requirements.md). Grounded in
-`LICENSE`, `.github/FUNDING.yml`, and
+`LICENSE` and
 `docs/src/content/docs/sustainable-open-source/sponsoring.mdx` (derived
 surface per LS-R15).
 
@@ -22,17 +22,16 @@ surface per LS-R15).
 
 - **LS.SUST-R01 Open-source core:** The core repository (engine, primary
   adapters, sync provider, docs, examples) is licensed Apache-2.0.
-- **LS.SUST-R02 Sponsor funding:** The project is funded through
-  sponsorship (GitHub Sponsors, partner sponsors) — not venture capital and
-  not a first-party hosting service. `refines: LS-A05`
+- **LS.SUST-R02 No sponsorship:** The project accepts no sponsorship and is
+  funded neither by venture capital nor by a first-party hosting service.
+  No feature or community space depends on payment.
+  `refines: LS-A05`
 - **LS.SUST-R03 Free devtools access:** Devtools are available to everyone
   without a license, trial, sponsorship, or sign-in requirement.
 - **LS.SUST-R04 No hosting lock-in:** Sync is served via partner services
   and self-hosting; the project does not operate a first-party hosted sync
   service. `refines: LS-R08`
-- **LS.SUST-R05 Published benefits:** Sponsor benefits are published and
-  honored via the sponsor dashboard (sponsor-only Discord,
-  office hours, prioritized fixes/requests).
+- (LS.SUST-R05 covered sponsor benefits; the ID is retired, not reused.)
 - **LS.SUST-R06 Brand stewardship:** The LiveStore name and logo are
   stewarded by the project creator; use by forks and contrib packages is
   good-faith and informal (no formal trademark policy exists). Adopted

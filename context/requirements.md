@@ -20,8 +20,8 @@ branch nodes refine them with scoped IDs (`refines:`). See
 - **LS-A04 Two-repo delivery:** The product ships from `livestorejs/livestore`
   (core) and `livestorejs/livestore-contrib` under one product identity.
   Refined by `03-delivery/`.
-- **LS-A05 No company:** Development is sustained by sponsorship and community
-  maintenance. Refined by `06-sustainability/`.
+- **LS-A05 No company:** Development is sustained by the project creator and
+  community maintenance. Refined by `06-sustainability/`.
 
 ## Acceptable Tradeoffs
 
