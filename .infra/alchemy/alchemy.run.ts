@@ -6,19 +6,18 @@
  * the Mixedbread vector stores and every projection of the Mixedbread API key.
  * Intent and rules: context/03-delivery/04-infrastructure/spec.md.
  *
- * Run it through the devenv tasks (`dt infra:plan`, `dt infra:deploy`,
- * `dt infra:drift`), never through a bare `alchemy` invocation: the tasks
- * resolve credentials from 1Password and always pin `--stage prod`.
+ * It runs from CI (`.github/workflows/infra-drift.yml`, dispatched with
+ * `action=plan|deploy`) with the repository's existing Cloudflare and Netlify
+ * secrets, or locally through the devenv tasks (`dt infra:plan|deploy|drift`),
+ * never through a bare `alchemy` invocation: both pin `--stage prod`.
  *
- * Secret flow (LS.DEL.INFRA-R03): 1Password holds the Mixedbread key. The
- * stack reads it once as `MXBAI_API_KEY` and writes every projection of it —
- * the `MXBAI_API_KEY` GitHub Actions secret and the secret env var on both docs
- * sites — so a rotation is: replace the 1Password value, run `dt infra:deploy`.
+ * Secret flow (LS.DEL.INFRA-R03): 1Password holds the Mixedbread key.
+ * `dt infra:push-key` copies it into the `MXBAI_API_KEY` Actions secret (the
+ * one projection CI cannot write itself); the stack reads that value and
+ * writes the secret env var on both docs sites.
  */
 import * as Cloudflare from '@alchemy.run/cloudflare'
-import * as GitHub from '@alchemy.run/github'
 import * as Alchemy from 'alchemy'
-import * as Output from 'alchemy/Output'
 import * as RemovalPolicy from 'alchemy/RemovalPolicy'
 import * as Config from 'effect/Config'
 import * as Data from 'effect/Data'
@@ -31,8 +30,6 @@ import * as Netlify from './src/Netlify/index.ts'
 
 /** The only stage. Every other stage name is refused (see `requireProdStage`). */
 export const STAGE = 'prod'
-
-export const GITHUB_REPOSITORY = { owner: 'livestorejs', repository: 'livestore' } as const
 
 /** Netlify `livestore` team. Literal ids: sites and the zone are referenced, never managed. */
 export const NETLIFY_TEAM_ID = '66db1fd95431120089f47e20'
@@ -48,14 +45,12 @@ export const docsSurfaces = {
     customDomain: 'docs.livestore.dev',
     domainAliases: [],
     storeName: 'livestore-docs-prod',
-    storeIdSecret: 'MXBAI_VECTOR_STORE_ID_PROD',
   },
   dev: {
     siteId: 'e02ba783-ea85-4be1-8b7f-c1b2b4d0d307',
     customDomain: 'dev.docs.livestore.dev',
     domainAliases: ['next.livestore.dev'],
     storeName: 'livestore-docs-dev',
-    storeIdSecret: 'MXBAI_VECTOR_STORE_ID_DEV',
   },
 } as const
 
@@ -96,7 +91,7 @@ export class WrongStage extends Data.TaggedError('WrongStage')<{ readonly messag
 export default Alchemy.Stack(
   'LivestoreInfra',
   {
-    providers: Layer.mergeAll(Cloudflare.providers(), GitHub.providers(), Netlify.providers(), Mixedbread.providers()),
+    providers: Layer.mergeAll(Cloudflare.providers(), Netlify.providers(), Mixedbread.providers()),
     /**
      * Remote state in the LiveStore Cloudflare account: a Worker + SQLite
      * Durable Object, with its bearer token and encryption key in the
@@ -109,14 +104,8 @@ export default Alchemy.Stack(
   Effect.gen(function* () {
     yield* requireProdStage
 
-    /** 1Password-canonical; the devenv tasks export it via op-proxy (CI: the GitHub secret). */
+    /** 1Password-canonical; CI reads the `MXBAI_API_KEY` secret that `dt infra:push-key` writes. */
     const mxbaiApiKey = yield* Config.Redacted('MXBAI_API_KEY')
-
-    yield* GitHub.Secret('GithubMxbaiApiKey', {
-      ...GITHUB_REPOSITORY,
-      name: 'MXBAI_API_KEY',
-      value: mxbaiApiKey,
-    })
 
     const docsSearchStoreIdProd = yield* declareDocsSurface('prod', mxbaiApiKey)
     const docsSearchStoreIdDev = yield* declareDocsSurface('dev', mxbaiApiKey)
@@ -137,8 +126,9 @@ export default Alchemy.Stack(
 
 /**
  * Everything one docs surface needs for search: its own store, the store id and
- * API key on its Netlify site, the store id as a GitHub secret for the sync
- * workflows, and the site's custom-domain claims.
+ * API key on its Netlify site, and the site's custom-domain claims. The sync
+ * workflows read the (stable, adopted) store ids from the
+ * `MXBAI_VECTOR_STORE_ID_{PROD,DEV}` Actions secrets, which predate the stack.
  */
 const declareDocsSurface = (surface: keyof typeof docsSurfaces, mxbaiApiKey: Redacted.Redacted<string>) =>
   Effect.gen(function* () {
@@ -149,14 +139,6 @@ const declareDocsSurface = (surface: keyof typeof docsSurfaces, mxbaiApiKey: Red
     const store = yield* Mixedbread.Store(`DocsSearchStore${suffix}`, { name: docs.storeName }).pipe(
       RemovalPolicy.protect(),
     )
-
-    // Workflows read the store id from a secret today; ids are not secret, but
-    // keeping the name avoids touching every consumer in the same change.
-    yield* GitHub.Secret(`GithubMxbaiStoreId${suffix}`, {
-      ...GITHUB_REPOSITORY,
-      name: docs.storeIdSecret,
-      value: Output.map(store.storeId, (id) => Redacted.make(id)),
-    })
 
     yield* Netlify.EnvVar(`DocsMxbaiApiKey${suffix}`, {
       accountId: NETLIFY_TEAM_ID,

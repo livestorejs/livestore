@@ -14,9 +14,6 @@ importers:
       '@alchemy.run/cloudflare':
         specifier: 2.0.0-beta.88
         version: 2.0.0-beta.88(@cloudflare/workers-types@5.20261217.1)(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@25.3.3)(alchemy@2.0.0-beta.88(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(effect@4.2.0)(vite@8.4.6(@types/node@25.3.3)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.0)(typescript@7.0.2)(vite@8.4.6(@types/node@25.3.3)(yaml@2.9.1))
-      '@alchemy.run/github':
-        specifier: 2.0.0-beta.88
-        version: 2.0.0-beta.88(alchemy@2.0.0-beta.88(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(effect@4.2.0)(vite@8.4.6(@types/node@25.3.3)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.0)
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0)(redis@6.4.0)
@@ -96,12 +93,6 @@ packages:
     peerDependenciesMeta:
       '@effect/platform-bun':
         optional: true
-
-  '@alchemy.run/github@2.0.0-beta.88':
-    resolution: {integrity: sha512-jhxITTqMH0nFgR2Gbs1NUWtS7/L1hHDzT3BwPZApTwgVwzrWCaJewZ4J/pwsQQjKJJy/6m21Uec8kzmPe36r7g==}
-    peerDependencies:
-      alchemy: 2.0.0-beta.88
-      effect: 4.2.0
 
   '@alchemy.run/node-utils@2.0.0-beta.88':
     resolution: {integrity: sha512-0E47MUF4WMUVf7QFlTyGRXLnKcc6+dwQCmi11pyWnTX6nGwp+utWsoFJtzlrHWoiaqpsQZ9DaBsI3YyA1fvqwg==}
@@ -209,11 +200,6 @@ packages:
 
   '@distilled.cloud/core@1.0.0-rc.23':
     resolution: {integrity: sha512-l5ZY88rb4gU8DT2gyg/yXBz6QTgfK8LzogavFLpe4b04dJ8eZXKRpBPGMtytAa15TltT3wRfEZJQn5Qd1ieNQw==}
-    peerDependencies:
-      effect: 4.2.0
-
-  '@distilled.cloud/github@1.0.0-rc.23':
-    resolution: {integrity: sha512-28tQqxFycxpSblzT0K+KO3+MsupVZk/GDPASIDIl2SfHNODBxxYGMl4Q/j5uuYg3r4GrQyAMotqEZaTPKB7skg==}
     peerDependencies:
       effect: 4.2.0
 
@@ -945,12 +931,6 @@ packages:
     resolution: {integrity: sha512-XjH1AECxf0giL2V1aU8vKyRR2ppRUb5c0EvT7zuJTokQ74bNo52zOtghqdWIqrhUD79fo3x0WfKZdOqxF6LG1Q==}
     engines: {node: '>=18'}
 
-  libsodium-wrappers@0.8.4:
-    resolution: {integrity: sha512-mu8aAWucZjTB5O/BtGXtW4e1agy7uHxNYG7zPthmmD1jU43LCDmSWZLN4JhflbdPXj3yDO4lxM1O9hLDgIOXDw==}
-
-  libsodium@0.8.4:
-    resolution: {integrity: sha512-lMcYaRi0zcs7tarATsQUYC7rstliIXZuoq0c6zXSgNtSNtdvBgkSegjWhpMJAXzKX3SUSwIp7+zEsob+j3LuRw==}
-
   lightningcss-android-arm64@1.33.0:
     resolution: {integrity: sha512-gEpRTalKdosp4Bb8qWtc2iOgE5SeIHlpS1up9bFq2wAyYhl1UdTObYiHe98zEM9SQvSoqQZ1IQD0JNpg3Ml5pg==}
     engines: {node: '>= 12.0.0'}
@@ -1360,14 +1340,6 @@ snapshots:
       effect: 4.2.0
       rolldown: 1.2.16
 
-  '@alchemy.run/github@2.0.0-beta.88(alchemy@2.0.0-beta.88(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(effect@4.2.0)(vite@8.4.6(@types/node@25.3.3)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.0)':
-    dependencies:
-      '@distilled.cloud/core': 1.0.0-rc.23(effect@4.2.0)
-      '@distilled.cloud/github': 1.0.0-rc.23(effect@4.2.0)
-      alchemy: 2.0.0-beta.88(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(effect@4.2.0)(vite@8.4.6(@types/node@25.3.3)(yaml@2.9.1))(ws@8.23.4)
-      effect: 4.2.0
-      libsodium-wrappers: 0.8.4
-
   '@alchemy.run/node-utils@2.0.0-beta.88(effect@4.2.0)':
     dependencies:
       chokidar: 5.0.0
@@ -1428,11 +1400,6 @@ snapshots:
 
   '@distilled.cloud/core@1.0.0-rc.23(effect@4.2.0)':
     dependencies:
-      effect: 4.2.0
-
-  '@distilled.cloud/github@1.0.0-rc.23(effect@4.2.0)':
-    dependencies:
-      '@distilled.cloud/core': 1.0.0-rc.23(effect@4.2.0)
       effect: 4.2.0
 
   '@distilled.cloud/iceberg@1.0.0-rc.23(effect@4.2.0)':
@@ -1903,12 +1870,6 @@ snapshots:
   get-caller-file@2.0.5: {}
 
   get-east-asian-width@1.7.0: {}
-
-  libsodium-wrappers@0.8.4:
-    dependencies:
-      libsodium: 0.8.4
-
-  libsodium@0.8.4: {}
 
   lightningcss-android-arm64@1.33.0:
     optional: true

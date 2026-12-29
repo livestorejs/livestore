@@ -36,11 +36,10 @@ let
   # 4.1), so it is installed here rather than by `pnpm:install`. Credentials are
   # resolved as environment variables. A value already set wins, so CI passes
   # its repository secrets directly; otherwise each one is read from 1Password
-  # through op-proxy (LS.DEL.INFRA-R03). The operator machine needs nothing but
-  # 1Password access: no CLI logins, profiles or admin `gh` identity.
+  # through op-proxy (LS.DEL.INFRA-R03). CI is the normal path (see
+  # infra-drift.yml); a local run needs only 1Password access.
   #   - MXBAI_API_KEY          Mixedbread key (the value the stack projects)
   #   - NETLIFY_AUTH_TOKEN     Netlify personal access token
-  #   - GITHUB_TOKEN           fine-grained token, Secrets read/write on this repo
   #   - CLOUDFLARE_API_TOKEN   Workers Scripts + Secrets Store edit (state store)
   #   - CLOUDFLARE_ACCOUNT_ID  the LiveStore account
   #
@@ -68,13 +67,17 @@ let
     }
     op_env MXBAI_API_KEY 'op://ialr3ed3depgv523r3bqojsyjq/6lpbvcuq6mdasuheabe3ms7rdm/djua6eaktvatttoxnu6e6qsqai'
     op_env NETLIFY_AUTH_TOKEN 'op://LiveStore/Netlify LiveStore infra/credential'
-    op_env GITHUB_TOKEN 'op://LiveStore/GitHub LiveStore infra/credential'
     op_env CLOUDFLARE_API_TOKEN 'op://Private/Cloudflare LiveStore/API Tokens/Alchemy'
     op_env CLOUDFLARE_ACCOUNT_ID 'op://Private/Cloudflare LiveStore/Account ID'
 
     adopt_flag=""
     if [ "''${INFRA_ADOPT:-0}" = "1" ]; then
       adopt_flag="--adopt"
+    fi
+    # CI has no prompt to answer; a dispatched deploy is the reviewed approval.
+    yes_flag=""
+    if [ "''${CI:-}" = "true" ]; then
+      yes_flag="--yes"
     fi
     alchemy() { ${pnpm} exec alchemy "$@"; }
   '';
@@ -500,12 +503,35 @@ in
       '';
     };
 
-    # Interactive approval unless CI; deploys only from an operator machine today.
+    # Interactive approval locally; in CI the dispatch of `action=deploy` is the approval.
     "infra:deploy" = {
       description = "Deploy the infra stack to the prod stage (only after infra:plan shows the intended diff)";
       exec = ''
         ${alchemyPreamble}
-        alchemy deploy --stage prod $adopt_flag
+        alchemy deploy --stage prod $adopt_flag $yes_flag
+      '';
+    };
+
+    # One-off: provisions (or adopts) the Cloudflare-hosted state store.
+    "infra:bootstrap" = {
+      description = "Provision the Alchemy state store in the LiveStore Cloudflare account (one-off)";
+      exec = ''
+        ${alchemyPreamble}
+        alchemy state bootstrap $yes_flag
+      '';
+    };
+
+    # Copies the 1Password-canonical Mixedbread key into the `MXBAI_API_KEY`
+    # Actions secret, the one projection CI cannot write with its own token.
+    # Uses the operator's existing `gh` login (REST secret writes need
+    # collaborator access); the value goes over stdin and is never printed.
+    "infra:push-key" = {
+      description = "Copy the Mixedbread API key from 1Password into the MXBAI_API_KEY Actions secret";
+      exec = ''
+        set -euo pipefail
+        op-proxy read 'op://ialr3ed3depgv523r3bqojsyjq/6lpbvcuq6mdasuheabe3ms7rdm/djua6eaktvatttoxnu6e6qsqai' \
+          --reason "livestore infra: MXBAI_API_KEY Actions secret" \
+          | gh secret set MXBAI_API_KEY --repo livestorejs/livestore
       '';
     };
 

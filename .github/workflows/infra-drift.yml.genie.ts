@@ -12,12 +12,15 @@
  * - `drift` (weekday schedule, pushes to main, manual): `alchemy drift` re-reads
  *   every deployed resource. Exit 2 (drift) or 3 (an interrupted deploy left a
  *   resource unchecked) turns the job red rather than printing a diff nobody
- *   reads. It never repairs; a repair is a reviewed `dt infra:deploy`.
+ *   reads. It never repairs.
+ * - `apply` (manual dispatch only, `action=plan|bootstrap|deploy`): the
+ *   reviewed way to change live infrastructure. Dispatching `deploy` is the
+ *   approval, so run `plan` first and read its diff. `adopt=true` is for the
+ *   one-off OpenTofu cutover.
  *
- * CI never deploys. The Mixedbread key's canonical source is 1Password
- * (LS.DEL.INFRA-R03), which CI cannot read; the `MXBAI_API_KEY` secret passed
- * here is the stack's own projection, good enough to plan and to read the
- * stores, never to publish.
+ * Credentials are the repository's existing deploy secrets. The Mixedbread key
+ * is 1Password-canonical (LS.DEL.INFRA-R03); `dt infra:push-key` copies it into
+ * the `MXBAI_API_KEY` secret read here, and the stack projects it onward.
  */
 import {
   bashShellDefaults,
@@ -31,14 +34,16 @@ const stackPaths = ['.infra/alchemy/**', '.github/workflows/infra-drift.yml']
 
 /** Provider credentials for the read-only plan and drift jobs. */
 const providerEnv = {
-  // A token scoped to the Alchemy state store (Workers Scripts + Secrets Store),
-  // separate from the examples deploy token so neither widens the other.
-  CLOUDFLARE_API_TOKEN: '${{ secrets.ALCHEMY_CLOUDFLARE_API_TOKEN }}',
+  // The LiveStore account token that already deploys the examples; it also
+  // hosts the Alchemy state store (Workers Scripts + Secrets Store).
+  CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
   CLOUDFLARE_ACCOUNT_ID: '${{ secrets.CLOUDFLARE_ACCOUNT_ID }}',
   NETLIFY_AUTH_TOKEN: '${{ secrets.NETLIFY_AUTH_TOKEN }}',
   MXBAI_API_KEY: '${{ secrets.MXBAI_API_KEY }}',
-  GITHUB_TOKEN: '${{ github.token }}',
 }
+
+/** `dt` task per dispatched `apply` action. */
+const applyTask = 'infra:${{ inputs.action }}'
 
 const infraJob = ({ gate, step }: { gate: string; step: Record<string, unknown> }) => ({
   if: `\${{ ${gate} }}`,
@@ -52,7 +57,21 @@ export default githubWorkflow({
   name: 'Infrastructure drift',
   on: {
     schedule: [{ cron: '0 7 * * 1-5' }],
-    workflow_dispatch: {},
+    workflow_dispatch: {
+      inputs: {
+        action: {
+          description: 'drift (read-only), plan (read-only), bootstrap (state store, one-off) or deploy',
+          type: 'choice',
+          options: ['drift', 'plan', 'bootstrap', 'deploy'],
+          default: 'drift',
+        },
+        adopt: {
+          description: 'Adopt pre-existing resources (one-off OpenTofu cutover only)',
+          type: 'boolean',
+          default: false,
+        },
+      },
+    },
     push: {
       branches: ['main'],
       paths: stackPaths,
@@ -78,8 +97,16 @@ export default githubWorkflow({
       step: { name: 'Plan prod stage', run: runDevenvTasksBefore('infra:plan'), env: providerEnv },
     }),
     drift: infraJob({
-      gate: "github.event_name != 'pull_request'",
+      gate: "github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.action == 'drift')",
       step: { name: 'Check prod stage for drift', run: runDevenvTasksBefore('infra:drift'), env: providerEnv },
+    }),
+    apply: infraJob({
+      gate: "github.event_name == 'workflow_dispatch' && inputs.action != 'drift'",
+      step: {
+        name: 'Run ${{ inputs.action }} against the prod stage',
+        run: runDevenvTasksBefore(applyTask),
+        env: { ...providerEnv, INFRA_ADOPT: "${{ inputs.adopt && '1' || '0' }}" },
+      },
     }),
   },
 })
