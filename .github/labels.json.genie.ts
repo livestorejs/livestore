@@ -102,7 +102,7 @@ export const baseLabelSet = {
  * `area:*` baseline (e.g. `adapter:web` vs `adapter:expo`) and is preserved rather than flattened.
  *
  * Colors are kept at their existing live values so adoption does not recolor the established public
- * taxonomy. Community labels (`help wanted`, `good first issue`, `needs-sponsor`) are intentionally
+ * taxonomy. Community labels (`help wanted`, `good first issue`) are intentionally
  * NOT enumerated here so they survive untouched (the reconciler only creates/patches listed labels
  * and deletes `deprecated` ones).
  */

@@ -43,8 +43,10 @@
   inspect the log, watch state derive, replay history.
 - **The same everywhere.** (Problem 1) One mental model across web, mobile,
   desktop, and server; platform- and ecosystem-specific layers stay thin.
-- **A sustainable commons.** Community-owned open source, funded by sponsors,
-  with no controlling company.
+- **A sustainable commons.** Community-owned open source with no
+  controlling company. The primary maintainer currently doesn't have enough
+  time to work on the project actively; the other maintainers are empowered
+  to drive it forward meanwhile.
 
 ## What This Is Not
 
@@ -72,4 +74,4 @@
 5. Every state change can be inspected and replayed with first-class tooling.
 6. Each pluggable seam (platforms, sync providers, frameworks, read models)
    has at least two independent realizations proving the contract.
-7. The project sustains active maintenance through sponsorship alone.
+7. The project sustains active maintenance without a controlling company.
