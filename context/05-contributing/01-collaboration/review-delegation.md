@@ -22,7 +22,7 @@ rules:
       - scripts/**
       - genie/**
       - nix/**
-      - devenv.*
+      - .githooks/**
       - docs/**
       - examples/**
       - tests/integration/**

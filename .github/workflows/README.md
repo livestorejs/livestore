@@ -1,9 +1,10 @@
 # GitHub Workflows
 
 Every workflow YAML file in this directory is generated from its sibling
-`.genie.ts` file. Edit the `.genie.ts` source, then run `dt genie:run` to
+`.genie.ts` file. Edit the `.genie.ts` source, then run `pnpm run genie` to
 regenerate the YAML (the generator lives in `genie/generate.ts`). CI checks that
-the committed YAML is up to date (`lint:check:genie`, part of `lint:full`).
+the committed YAML is up to date (`bun genie/generate.ts --check`, part of
+`pnpm run lint`).
 
 ## `ci.yml`
 

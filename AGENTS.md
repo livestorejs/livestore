@@ -2,30 +2,21 @@
 
 ## Setup
 
-### Minimal Setup
-
-For ordinary TypeScript, core unit-test, Vite, local Wrangler, and docs-check
-work, provide Node.js 24, Bun, and the exact pnpm version declared by
-`package.json#packageManager`, then run:
+Provide Node.js 24, Bun (the version in `.bun-version`), and the exact pnpm
+version declared by `package.json#packageManager`, then run:
 
 ```bash
-./scripts/bootstrap-minimal.sh
+./scripts/bootstrap.sh
 ```
 
-This is the recommended setup step: the script verifies prerequisites and
-performs a frozen install; it never installs tools globally. Bun 1.3.13 is the
-known-good Docker realization.
-The optional root `compose.yaml` supplies that toolchain in an exclusive
-bind-mounted checkout.
-
-### Full Setup (Nix + devenv)
-
-Run `devenv shell` for Playwright and full docs builds, generated-source or
-wa-sqlite changes, release and infrastructure work, or repository-wide parity.
-Before final handoff, escalate to this lane whenever the relevant validation
-extends beyond the finite Minimal Setup checks; setup success never substitutes
-for the full required CI bar.
-The authoritative boundary is
+The script verifies the toolchain, runs a frozen install, and enables the
+pre-commit hook (`.githooks/pre-commit`, which runs `pnpm run check`); it never
+installs tools globally. After that, every task runs from any shell. Browser
+tests, docs builds and `examples:test` also need `pnpm run setup:browsers`
+once; only `pnpm run wa-sqlite:build` needs Nix. The optional root
+`Dockerfile`/`compose.yaml` provide the same toolchain in a container. Setup
+success never substitutes for the required CI bar. The authoritative contract
+is
 [`context/03-delivery/01-composition/01-developer-environment/spec.md`](./context/03-delivery/01-composition/01-developer-environment/spec.md).
 
 ## Intent Layer (`context/`)
@@ -39,13 +30,12 @@ The authoritative boundary is
 
 ## Tooling
 
-- If tools aren't directly in `$PATH`, enter the dev environment first with `devenv shell`.
-
+- Tasks are root `package.json` scripts: run `pnpm run <task>` (CI runs the same ones).
 - For dependency management see ./context/03-delivery/02-release/dependency-management.md
 
 ### `mono` CLI
 
-Use the `mono` CLI for common workflows (Full Setup: `mono` is on `PATH` inside `devenv shell`):
+Use the `mono` CLI for common workflows. Run it as `pnpm mono …` or `scripts/bin/mono …` (the optional direnv `.envrc` also puts it on `PATH`):
 
 - `pnpm run lint` / `pnpm run lint:fix` to run the linting checks (see "Linting" below)
 - `mono test <unit|integration|perf>` to run the tests
@@ -57,13 +47,13 @@ Use the `mono` CLI for common workflows (Full Setup: `mono` is on `PATH` inside 
 
 ## Testing
 
-- When working on specific Vitest tests, use the `vitest` CLI directly instead of `mono test` and make sure to target the specific test file and test name: e.g. `pnpm exec vitest run packages/@livestore/common/src/schema/EventSequenceNumber.test.ts -t "toString/fromString roundtrip"`. (`pnpm exec` works in both setups; bare `vitest` is only on `PATH` inside `devenv shell`.)
-- Don't run root `vitest run` without a path: the root config's projects include the integration suites (web and Cloudflare adapters, DevTools, sync providers), several of which need browsers and the Full Setup.
+- When working on specific Vitest tests, use the `vitest` CLI directly instead of `mono test` and make sure to target the specific test file and test name: e.g. `pnpm exec vitest run packages/@livestore/common/src/schema/EventSequenceNumber.test.ts -t "toString/fromString roundtrip"`.
+- Don't run root `vitest run` without a path: the root config's projects include the integration suites (web and Cloudflare adapters, DevTools, sync providers), several of which need browsers (`pnpm run setup:browsers`).
 
 ## Linting
 
-- `pnpm run lint` is the lint gate CI runs, in either setup: formatting, type-aware oxlint, generated-file freshness, circular imports and Markdown imports. `pnpm run lint:fix` formats, fixes and regenerates first.
-- `pnpm run genie` regenerates after a `.genie.ts` edit. Nix formatting (`devenv tasks run lint:nix`) still needs `devenv shell`.
+- `pnpm run lint` is the lint gate CI runs: formatting, type-aware oxlint, generated-file freshness, circular imports and Markdown imports. `pnpm run lint:fix` formats, fixes and regenerates first.
+- `pnpm run genie` regenerates after a `.genie.ts` edit.
 
 ## TypeScript
 
@@ -93,8 +83,8 @@ Use GitHub issues or an issue checklist for non-trivial work.
 
 ### Development Workflow
 
-- Run the full test suite before pushing: `devenv tasks run test:run`
-- Ensure TypeScript compilation passes: `devenv tasks run ts:check`
+- Before pushing, run `pnpm run test:unit` plus the integration suites relevant to the change (`pnpm run test:integration <suite>`); there is no single task that runs every suite.
+- Ensure TypeScript compilation passes: `pnpm run ts:check`
 - Use `pnpm run lint:fix` to automatically fix formatting issues
 
 ### Issues
@@ -120,7 +110,7 @@ Checklist:
 
 ### Environment Variables
 
-- Keep sensitive environment variables in `.envrc.local` and never commit them to the repository.
+- Keep sensitive environment variables in `.envrc.local` (git-ignored; loaded by the optional direnv `.envrc`) and never commit them to the repository.
 
 ## Documentation / Examples
 

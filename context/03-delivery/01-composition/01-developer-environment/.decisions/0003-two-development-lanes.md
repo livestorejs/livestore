@@ -1,6 +1,7 @@
 # 0003 — Support Minimal Setup and Full Setup (Nix + devenv)
 
-Status: accepted
+Status: superseded by [0004](./0004-single-development-setup.md) on 2026-12-31.
+Originally accepted.
 
 Evidence: the 2026-08-20
 [developer setup discussion](https://app.notion.com/p/schickling/3c2e3d41f4a380b58b07daa038191f3e)

@@ -16,8 +16,9 @@ R20→R13, R21→R14, R22→R15, R23→R16, R24→R17; DQ1→DQ1, DQ3→DQ2.
 ## Assumptions
 
 - **LS.DEL.COMP-A01 Self-owned tooling source:** Core owns its tooling: the
-  dev shell uses public Nix inputs only, JS tools are lockfile-pinned
-  `devDependencies`, and generated config comes from LiveStore's own generator
+  toolchain is Node.js, Bun, and pnpm at versions pinned in the repository, JS
+  tools are lockfile-pinned `devDependencies`, the wa-sqlite build uses public
+  Nix inputs only, and generated config comes from LiveStore's own generator
   under `genie/`. Contrib reuses core's tooling through its core checkout.
 - **LS.DEL.COMP-A02 Core checkout in contrib:** Contrib checks out core as a
   git submodule at `repos/livestore`, a real directory that Bun, pnpm, the
@@ -77,8 +78,9 @@ R20→R13, R21→R14, R22→R15, R23→R16, R24→R17; DQ1→DQ1, DQ3→DQ2.
 
 ### Must Share Tooling
 
-- **LS.DEL.COMP-R09 Same devenv stack:** Contrib imports core's devenv task
-  modules and Nix packages from its core checkout rather than keeping copies.
+- **LS.DEL.COMP-R09 Same toolchain and tasks:** Contrib uses core's toolchain
+  pins and task definitions from its core checkout rather than keeping
+  copies.
 - **LS.DEL.COMP-R10 Shared genie helpers, local ownership manifests:**
   Contrib's generated workspace, package, TypeScript, lint/format, CI,
   labels, and repo settings files are composed from core's generator helpers
@@ -109,11 +111,11 @@ Interacts with `../../04-docs/`.
 - **LS.DEL.COMP-R17 Source commit traceability:** The history import records
   the source core commit used to establish contrib ownership.
 
-### Must Keep The Development Shell Diagnostic
+### Must Keep The Development Setup Diagnostic
 
-- **LS.DEL.COMP-R18 Readiness before validation:** Entering the supported
-  development shell establishes dependency and generated-source readiness
-  without requiring full source validation. TypeScript build and check tasks
+- **LS.DEL.COMP-R18 Readiness before validation:** Setting up a checkout with
+  the supported development setup establishes dependency and generated-source
+  readiness without requiring full source validation. TypeScript build and check tasks
   remain explicit developer and CI gates. Refined by
   [01-developer-environment](./01-developer-environment/requirements.md).
 

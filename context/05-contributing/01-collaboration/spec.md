@@ -16,8 +16,10 @@ branch ──► changes + changeset ──► lint/type gates ──► PR (pro
 
 - Branch per LS.CONTRIB.COLLAB-R01; changeset per LS.CONTRIB-R05
   (`pnpm exec changeset`, `--empty` when no release-note impact).
-- Gates: `dt lint:full:fix` then `dt ts:check` before commit; `dt test:run`
-  before push (LS.CONTRIB.COLLAB-R02).
+- Gates: `pnpm run lint:fix` then `pnpm run ts:check` before commit (the
+  pre-commit hook runs `pnpm run check`); `pnpm run test:unit` plus the
+  relevant `pnpm run test:integration <suite>` suites before push — there is no
+  single task that runs every suite (LS.CONTRIB.COLLAB-R02).
 - PR body follows the repo template: problem, solution, validation,
   trade-offs, linked issues; evidence (logs, screenshots, diagrams)
   encouraged.

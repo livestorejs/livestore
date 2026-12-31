@@ -24,15 +24,15 @@ core source of truth                          contrib source of truth
 packages/@livestore/*                         packages/@livestore/*
 docs/                                         examples/
 genie/   (generator + helpers)                repos/livestore  (git submodule, pinned)
-nix/     (devenv task modules, pnpm)
+scripts/ (bootstrap, tasks, mono CLI)
 ```
 
 The composition is one-way:
 
-| Edge            | Pinning                  | Purpose                                     |
-| --------------- | ------------------------ | ------------------------------------------- |
-| contrib -> core | pinned (submodule)       | deterministic contrib development and CI    |
-| core -> contrib | none                     | core never records a contrib revision       |
+| Edge            | Pinning            | Purpose                                  |
+| --------------- | ------------------ | ---------------------------------------- |
+| contrib -> core | pinned (submodule) | deterministic contrib development and CI |
+| core -> contrib | none               | core never records a contrib revision    |
 
 Contrib bumps its core pin by updating the submodule; core never needs to
 change for that, and nothing in core pins contrib. This satisfies
@@ -119,25 +119,30 @@ Publish-time rewriting of `workspace:*` to exact versions is
 Core owns its tooling and depends only on public inputs (LS.DEL.COMP-A01,
 LS.DEL.COMP-R19, [decision 0002](./.decisions/0002-self-owned-tooling.md)):
 
-| Concern             | Source                                                             |
-| ------------------- | ------------------------------------------------------------------ |
-| System tools        | devenv over nixpkgs (`devenv.yaml`, pinned by `devenv.lock`)       |
-| pnpm                | `nix/pnpm.nix`, the exact `package.json#packageManager` version    |
-| oxlint, oxfmt, tsgo | root `devDependencies`, pinned by `pnpm-lock.yaml`                 |
-| Tasks               | `nix/devenv-modules/tasks/local/*.nix`                             |
-| Custom lint rules   | `scripts/oxlint/`                                                  |
-| Generated config    | `*.genie.ts` sources, rendered by `genie/generate.ts` (`genie/lib/`) |
+| Concern             | Source                                                                      |
+| ------------------- | --------------------------------------------------------------------------- |
+| Node.js             | major 24, checked by `scripts/bootstrap.sh`                                 |
+| Bun                 | `.bun-version`                                                              |
+| pnpm                | the exact `package.json#packageManager` version                             |
+| oxlint, oxfmt, tsgo | root `devDependencies`, pinned by `pnpm-lock.yaml`                          |
+| Tasks               | root `package.json` scripts (`package.json.genie.ts`), `scripts/tasks/*.sh` |
+| Custom lint rules   | `scripts/oxlint/`                                                           |
+| Generated config    | `*.genie.ts` sources, rendered by `genie/generate.ts` (`genie/lib/`)        |
+| wa-sqlite build     | Nix flake in `packages/@livestore/wa-sqlite` (only Nix input)               |
 
-Generated outputs are committed. `dt genie:run` regenerates them and
-`lint:check:genie` fails CI when an output is stale.
+The [developer-environment child](./01-developer-environment/spec.md) specifies
+the setup and the task registry
+([decision 0004](./01-developer-environment/.decisions/0004-single-development-setup.md)).
+
+Generated outputs are committed. `pnpm run genie` regenerates them and
+`pnpm run lint` fails CI when an output is stale.
 The rendering contract (oxfmt formatting, generated-file header, stale
 check) lives in `runGenie` (`genie/lib/runner.ts`); `genie/generate.ts` only
 passes the repository root, so contrib renders its own root through the same
 function.
 
-Core defines `ts:check` and `ts:build` locally. Both run `@effect/tsgo` from
-the workspace over `tsconfig.dev.json` after dependency installation
-(LS.DEL.COMP-R18).
+Core defines `ts:check` locally. It runs `@effect/tsgo` from the workspace
+over `tsconfig.dev.json` after dependency installation (LS.DEL.COMP-R18).
 
 ## Tooling Composition
 
@@ -146,16 +151,16 @@ its package and example membership locally. Core exports core package
 metadata and reusable generator helpers; it does not carry the final contrib
 package manifest.
 
-| Surface           | Source of truth                                                 |
-| ----------------- | --------------------------------------------------------------- |
-| devenv            | core task modules from `repos/livestore/nix/`, imported by contrib |
-| pnpm workspace    | contrib-local package/example manifest plus core helpers        |
-| package manifests | contrib-local package manifest plus core helpers                |
-| tsconfig          | contrib-local workspace shape plus core helpers                 |
-| generator runner  | core `runGenie` over contrib's own root                         |
-| oxlint/oxfmt      | core base config plus contrib-local ignores                     |
-| labels/settings   | core `baseLabelSet` plus contrib-local labels                   |
-| CI workflow       | core workflow helpers and setup atoms                           |
+| Surface           | Source of truth                                                        |
+| ----------------- | ---------------------------------------------------------------------- |
+| toolchain, tasks  | core devenv task modules at contrib's pinned core revision (see below) |
+| pnpm workspace    | contrib-local package/example manifest plus core helpers               |
+| package manifests | contrib-local package manifest plus core helpers                       |
+| tsconfig          | contrib-local workspace shape plus core helpers                        |
+| generator runner  | core `runGenie` over contrib's own root                                |
+| oxlint/oxfmt      | core base config plus contrib-local ignores                            |
+| labels/settings   | core `baseLabelSet` plus contrib-local labels                          |
+| CI workflow       | core workflow helpers and setup atoms                                  |
 
 Contrib's `genie/repo.ts` imports core helpers by relative path
 (LS.DEL.COMP-A03):
@@ -169,7 +174,11 @@ Contrib CI composes setup atoms with contrib-specific identifiers
 and checks out the submodule with the repository. It does not reuse core's
 setup composite wholesale because that carries core-specific cache names.
 pnpm state is job-local, and dependency preparation always runs
-`pnpm:install`.
+`pnpm install --frozen-lockfile`.
+
+Core no longer ships devenv task modules. Contrib still imports them from the
+core revision its submodule pins and moves to the Node.js/Bun/pnpm setup
+separately; until then LS.DEL.COMP-R09 holds only at that pinned revision.
 
 ### CI Run Supersession
 
@@ -185,10 +194,10 @@ the PR alias.
 
 ### Developer Environment Readiness And Diagnostics
 
-The [developer-environment child](./01-developer-environment/spec.md) owns shell
-readiness, explicit validation gates, setup profiling, and local trace
-handling. This parent retains the outcome requirement
-LS.DEL.COMP-R18 while the child owns the operational contract and evidence.
+The [developer-environment child](./01-developer-environment/spec.md) owns the
+setup, its readiness contract, the task registry, and the cold-start gate.
+This parent retains the outcome requirement LS.DEL.COMP-R18 while the child
+owns the operational contract and evidence.
 
 ## Docs Site Composition
 

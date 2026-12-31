@@ -128,11 +128,11 @@ on failure, update it when the failure changes, suppress repeated unchanged
 failure reports, and close it after successful verification. Temporary private
 calendars exercise the full create, move, cancel, restore, retry, and cleanup
 lifecycle before activating publication on a new or rebuilt calendar.
-Validation and publication use the repository's Minimal Setup with a frozen
-dependency install. Only publication resolves the Playwright browsers from the
-nixpkgs revision in `devenv.lock` (the dev shell's browsers); it does not
-bootstrap the full development environment. Browser
-resolution or production verification failure prevents calendar writes.
+Validation and publication use the repository's development setup
+(`scripts/bootstrap.sh`, a frozen dependency install). Only publication
+additionally installs the Chromium build of the workspace's locked Playwright
+version. Browser installation or production verification failure prevents
+calendar writes.
 The docs page remains the authoritative public schedule during a Google
 failure and warns that calendar copies may lag. Standard Calendar API use at
 this scale must not introduce additional fees; if free access becomes
