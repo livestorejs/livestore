@@ -24,7 +24,6 @@ import {
   isPrimaryIntegrationBranch,
 } from '../../shared/deploy-target.ts'
 import { appendGithubSummaryMarkdown, formatMarkdownTable } from '../../shared/misc.ts'
-import { emitWorkflowReportRecord, nowIsoUtc } from '../../shared/workflow-report.ts'
 
 export class ScriptError extends Schema.TaggedError<ScriptError>()('ScriptError', {
   message: Schema.String,
@@ -323,36 +322,6 @@ export const command = Cli.Command.make(
     )
 
     console.log(`Deployed ${results.length} examples`)
-
-    /**
-     * Surface each example deploy as a workflow-report record (see
-     * `workflow-report.ts`). Stable per-example `subject.id`s let a consumer
-     * dedupe records across reruns.
-     */
-    const reportCreatedAtUtc = nowIsoUtc()
-    yield* Effect.forEach(
-      results,
-      (result) =>
-        emitWorkflowReportRecord({
-          _tag: 'WorkflowReportRecord',
-          schemaVersion: 1,
-          id: `examples-deploy-${result.example}`,
-          kind: 'examples-deploy-preview',
-          subject: { id: `livestore-example-${result.example}`, label: result.example },
-          status: 'success',
-          title: `${result.example} deployed (${result.env})`,
-          summary: `Worker: ${result.workerName}`,
-          createdAtUtc: reportCreatedAtUtc,
-          links: [{ label: 'Deployed URL', url: result.url, primary: true }],
-          data: {
-            example: result.example,
-            workerName: result.workerName,
-            env: result.env,
-            url: result.url,
-          },
-        }),
-      { concurrency: 1 },
-    )
 
     const tableRows = results.map((result) => ({
       Example: result.example,

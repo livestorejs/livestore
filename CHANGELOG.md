@@ -39,6 +39,10 @@ For maintainers and contributors:
 - **Full Setup:** The devenv shell provides `openssl`, so `test:unit` no longer
   depends on a system install; the setup guide clones over HTTPS and its stale
   references are fixed ([#1779](https://github.com/livestorejs/livestore/pull/1779)).
+- **Cleanup:** Removed the `WORKFLOW_REPORT_V1` deploy records that nothing
+  collected (job summaries already list the same links), pointed two tutorial
+  links at the current docs instead of `dev.docs`, and renamed the compose
+  service to `dev` to match livestore-contrib ([#1784](https://github.com/livestorejs/livestore/pull/1784)).
 
 ## 0.5.1
 

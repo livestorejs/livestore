@@ -34,23 +34,23 @@ setups share the committed pnpm lockfile and source tree; they do not claim
 identical tool closures
 ([decision 0003](./.decisions/0003-two-development-lanes.md)).
 
-| Capability | Minimal Setup | Full Setup (Nix + devenv) |
-| --- | --- | --- |
-| Frozen workspace install | Required | Required |
-| Reference-aware TypeScript build | Required | Required |
-| Stable core unit tests | Required | Required |
-| Vite application build | Required | Required |
-| Local Wrangler build | Required | Required |
-| Docs source check | Required | Required |
-| Format and type-aware lint (oxfmt, oxlint) | Required | Required |
-| Generated-file freshness check | Required | Required |
-| Use committed SQLite distribution | Required | Required |
-| Browser and Playwright tests | Not provided | Required |
-| Full docs build, including diagrams | Not provided | Required |
-| Genie regeneration | Not provided | Required |
-| Circular-import and Nix lint (rest of `lint:full`) | Not provided | Required |
-| wa-sqlite rebuild | Not provided | Required |
-| Release and infrastructure operations | Not provided | Required |
+| Capability                                         | Minimal Setup | Full Setup (Nix + devenv) |
+| -------------------------------------------------- | ------------- | ------------------------- |
+| Frozen workspace install                           | Required      | Required                  |
+| Reference-aware TypeScript build                   | Required      | Required                  |
+| Stable core unit tests                             | Required      | Required                  |
+| Vite application build                             | Required      | Required                  |
+| Local Wrangler build                               | Required      | Required                  |
+| Docs source check                                  | Required      | Required                  |
+| Format and type-aware lint (oxfmt, oxlint)         | Required      | Required                  |
+| Generated-file freshness check                     | Required      | Required                  |
+| Use committed SQLite distribution                  | Required      | Required                  |
+| Browser and Playwright tests                       | Not provided  | Required                  |
+| Full docs build, including diagrams                | Not provided  | Required                  |
+| Genie regeneration                                 | Not provided  | Required                  |
+| Circular-import and Nix lint (rest of `lint:full`) | Not provided  | Required                  |
+| wa-sqlite rebuild                                  | Not provided  | Required                  |
+| Release and infrastructure operations              | Not provided  | Required                  |
 
 ## Minimal Setup
 
@@ -97,7 +97,7 @@ resolve the bind-mounted checkout's branch instead. A linked Git worktree whose
 common directory lies outside the bind mount cannot be resolved inside the
 container; set `GITHUB_BRANCH_NAME` there.
 
-The optional root `compose.yaml` makes the same image interactive. The `development`
+The optional root `compose.yaml` makes the same image interactive. The `dev`
 service bind-mounts the current checkout at `/workspace`, uses the caller's
 `LOCAL_UID` and `LOCAL_GID` when supplied (with repository defaults for the
 standard development host), and keeps package-manager state in a writable
@@ -107,7 +107,7 @@ be exclusively owned by that developer or agent.
 
 ```bash
 docker compose build
-LOCAL_UID="$(id -u)" LOCAL_GID="$(id -g)" docker compose run --rm development
+LOCAL_UID="$(id -u)" LOCAL_GID="$(id -g)" docker compose run --rm dev
 ./scripts/bootstrap-minimal.sh
 ```
 
