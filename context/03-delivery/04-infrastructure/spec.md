@@ -35,8 +35,8 @@ CI runs `check` on PRs, `plan` on same-repository PRs, and `drift` on a weekday
 schedule and on pushes to `main`. Live changes are a manual dispatch
 (`action=plan`, then `action=bootstrap|deploy`), the reviewed approval, run
 with the repository's Netlify deploy secret and a Cloudflare token only for the
-state store (`ALCHEMY_CLOUDFLARE_API_TOKEN`), which the maintainers' credentials
-flake issues and rotates and which never deploys the examples. CI never
+state store (`ALCHEMY_CLOUDFLARE_API_TOKEN`), which the maintainers issue and
+rotate and which never deploys the examples. CI never
 reads 1Password: the Mixedbread key it holds is a projection, not its source
 (`LS.DEL.INFRA-R03`).
 

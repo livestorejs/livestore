@@ -44,8 +44,8 @@ is bootstrapped once, explicitly (cutover step 2).
 CI is the normal path: dispatch the `Infrastructure drift` workflow with
 `action=plan`, read the diff, then dispatch `action=deploy`. It uses the
 repository's Netlify secret and `ALCHEMY_CLOUDFLARE_API_TOKEN`, a Cloudflare
-token only for the state store (Workers Scripts, Secrets Store and Account
-Settings Read on the LiveStore account). The examples' `CLOUDFLARE_API_TOKEN`
+token only for the state store (Workers Scripts and Secrets Store on the
+LiveStore account). The examples' `CLOUDFLARE_API_TOKEN`
 is not used here.
 
 ```bash
