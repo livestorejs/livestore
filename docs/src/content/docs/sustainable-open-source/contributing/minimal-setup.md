@@ -75,7 +75,7 @@ regression oracle for this lane:
 
 ```bash
 docker compose build
-LOCAL_UID="$(id -u)" LOCAL_GID="$(id -g)" docker compose run --rm development
+LOCAL_UID="$(id -u)" LOCAL_GID="$(id -g)" docker compose run --rm dev
 ```
 
 The image ships its install under `/app`, while Compose bind-mounts your fresh

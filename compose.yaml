@@ -1,5 +1,5 @@
 services:
-  development:
+  dev:
     # Build the same known-good toolchain that CI verifies.
     build: .
     working_dir: /workspace

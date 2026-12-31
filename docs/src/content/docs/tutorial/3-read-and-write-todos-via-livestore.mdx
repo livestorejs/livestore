@@ -56,7 +56,7 @@ Here's an overview of each of these dependencies:
 - `@livestore/wa-sqlite` → Implements usage of a [SQLite build in WebAssembly](https://github.com/livestorejs/wa-sqlite), so you can use SQLite inside your browser.
 - `@livestore/adapter-web` → Implements the [LiveStore web adapter.](/platform-adapters/web-adapter)
 - `@livestore/react` → Provides [LiveStore integration for React](https://github.com/livestorejs/wa-sqlite).
-- `@livestore/peer-deps` → Required to [satisfy LiveStore peer dependencies](https://dev.docs.livestore.dev/misc/package-management/#peer-dependencies).
+- `@livestore/peer-deps` → Required to [satisfy LiveStore peer dependencies](/misc/package-management/#peer-dependencies).
 
 </details>
 
@@ -74,7 +74,7 @@ touch src/livestore/schema.ts
 The schema contains three major components:
 
 - The [**table**](/building-with-livestore/state/sqlite-schema#defining-tables) structures of your local SQLite database.
-- The [**events**](https://dev.docs.livestore.dev/reference/events/) that can be emitted by your app.
+- The [**events**](/building-with-livestore/events/) that can be emitted by your app.
 - The [**materializers**](/building-with-livestore/state/materializers) that use the events to alter the state of your database.
 
 Here's how you define the schema for the current version of the todo app:
