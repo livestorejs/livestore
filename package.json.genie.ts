@@ -125,8 +125,8 @@ const rootWorkspaceExtraFields = {
   devDependencies: {
     '@changesets/cli': '^2.31.0',
     /**
-     * Repo-wide CLI tools are plain npm devDependencies so the Nix dev shell and the
-     * Minimal Setup run the exact same lockfile-pinned binaries.
+     * Repo-wide CLI tools are plain npm devDependencies so contributors, CI and the Docker
+     * image run the exact same lockfile-pinned binaries.
      */
     '@effect/tsgo': '0.46.0',
     ...catalog.pick('@types/node'),
