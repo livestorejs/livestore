@@ -18,7 +18,7 @@ import * as DoCtx from './layer.ts'
 import { makeObservability } from './observability.ts'
 import { createDoRpcHandler } from './transport/do-rpc-server.ts'
 import { createHttpRpcHandler } from './transport/http-rpc-server.ts'
-import { makeRpcServer } from './transport/ws-rpc-server.ts'
+import { advancePullGeneration, makeRpcServer } from './transport/ws-rpc-server.ts'
 
 const Response = CfDeclare.Response
 const WebSocketPair = CfDeclare.WebSocketPair
@@ -98,22 +98,14 @@ export const makeDurableObject: MakeDurableObjectClass = (options) => {
           doSelf: this,
           rpcLayer: WebSocketRpcServerLive,
           webSocketMode: 'hibernate',
-          // See `pull.ts` for more details how `pull` Effect RPC requests streams are handled
-          // in combination with DO hibernation
-          onMessage: (request, ws) => {
-            if (request._tag === 'Request' && request.tag === 'SyncWsRpc.Pull') {
-              const attachment = ws.deserializeAttachment()
-              const { pullRequestIds, ...rest } = Schema.decodeUnknownSync(WebSocketAttachmentSchema)(attachment)
-              ws.serializeAttachment(
-                Schema.encodeSync(WebSocketAttachmentSchema)({
-                  ...rest,
-                  pullRequestIds: [...pullRequestIds, request.id],
-                }),
-              )
-            }
-          },
+          // A live pull lists its request id in the socket's attachment once it has caught up with the event log
+          // (see `pull.ts`), so that pushes reach it after DO hibernation as well.
           onRequestExit: (requestId, ws) => removePullRequestId(ws, requestId),
-          onProtocolDefect: clearPullRequestIds,
+          // The client fails every open request on a defect, so pulls still catching up must not list themselves later.
+          onProtocolDefect: (ws) => {
+            advancePullGeneration(ws)
+            clearPullRequestIds(ws)
+          },
         })
       }
     }
