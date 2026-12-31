@@ -39,7 +39,7 @@ test('workflow scopes published validation to docs/stable and keeps main rehears
   const source = readFileSync(new URL('../workflows/release.yml.genie.ts', import.meta.url), 'utf8')
   assert.match(
     source,
-    /name: 'Dry-run stable package publish',\s+if: "github.event_name != 'pull_request' \|\| github.base_ref != 'docs\/stable'",\s+run: runDevenvTasksBefore\('release:stable:dryrun'\)/,
+    /name: 'Dry-run stable package publish',\s+if: "github.event_name != 'pull_request' \|\| github.base_ref != 'docs\/stable'",\s+run: runTask\('release:stable:dryrun'\)/,
   )
   assert.match(
     source,
