@@ -42,7 +42,7 @@ For maintainers and contributors:
 - **Cleanup:** Removed the `WORKFLOW_REPORT_V1` deploy records that nothing
   collected (job summaries already list the same links), pointed two tutorial
   links at the current docs instead of `dev.docs`, and renamed the compose
-  service to `dev` to match livestore-contrib (PR_LINK).
+  service to `dev` to match livestore-contrib ([#1784](https://github.com/livestorejs/livestore/pull/1784)).
 
 ## 0.5.1
 
