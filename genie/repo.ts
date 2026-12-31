@@ -281,10 +281,13 @@ export const namespaceRunner = (runId: string, priority: 3 | 6 = 3) =>
   namespaceRunnerLabels({ profile: 'namespace-profile-linux-x86-64', runId, priority })
 
 /**
- * Toolchain CI installs. Bun matches the devenv shell's (nixpkgs `bun`) so CI behaves as before the
- * move off Nix; Node 24 runs vitest, Playwright, wrangler and npm publishing.
+ * Toolchain CI installs. `.bun-version` is the repository's single Bun pin (the Dockerfile and
+ * `scripts/bootstrap.sh` check against it); Node 24 runs vitest, Playwright, wrangler and npm publishing.
  */
-export const ciToolchain = { node: '24', bun: '1.4.4' } as const
+export const ciToolchain = {
+  node: '24',
+  bun: readFileSync(new URL('../.bun-version', import.meta.url), 'utf8').trim(),
+} as const
 
 /**
  * Setup steps for LiveStore CI jobs after checkout: Node, Bun, the exact pnpm, the cached pnpm store,

@@ -9,7 +9,7 @@
     {
       "label": "install",
       "type": "shell",
-      "command": "direnv exec . pnpm install",
+      "command": "pnpm install",
       "problemMatcher": [],
       "presentation": {
         "focus": true,
@@ -27,7 +27,7 @@
     {
       "label": "ts",
       "type": "shell",
-      "command": "direnv exec . mono ts",
+      "command": "scripts/bin/mono ts",
       "problemMatcher": ["$tsc"],
       "presentation": {
         "focus": false,
@@ -40,7 +40,7 @@
     {
       "label": "ts:watch",
       "type": "shell",
-      "command": "direnv exec . mono ts --watch",
+      "command": "scripts/bin/mono ts --watch",
       "problemMatcher": ["$tsc-watch"],
       "isBackground": true,
       "presentation": {
@@ -54,7 +54,7 @@
     {
       "label": "ts:clean",
       "type": "shell",
-      "command": "direnv exec . mono ts --clean",
+      "command": "scripts/bin/mono ts --clean",
       "problemMatcher": ["$tsc"],
       "presentation": {
         "focus": false,
@@ -67,7 +67,7 @@
     {
       "label": "ts:clean:watch",
       "type": "shell",
-      "command": "direnv exec . mono ts --clean --watch",
+      "command": "scripts/bin/mono ts --clean --watch",
       "problemMatcher": ["$tsc-watch"],
       "isBackground": true,
       "presentation": {
@@ -85,7 +85,7 @@
     {
       "label": "lint",
       "type": "shell",
-      "command": "direnv exec . mono lint",
+      "command": "scripts/bin/mono lint",
       "problemMatcher": {
         "owner": "livestore-lint",
         "source": "livestore-lint",
@@ -115,7 +115,7 @@
     {
       "label": "lint:fix",
       "type": "shell",
-      "command": "direnv exec . mono lint --fix",
+      "command": "scripts/bin/mono lint --fix",
       "problemMatcher": [],
       "presentation": {
         "focus": true,
@@ -132,7 +132,7 @@
     {
       "label": "test",
       "type": "shell",
-      "command": "direnv exec . pnpm test",
+      "command": "pnpm test",
       "problemMatcher": [],
       "presentation": {
         "focus": true,
@@ -145,7 +145,7 @@
     {
       "label": "test:unit",
       "type": "shell",
-      "command": "direnv exec . mono test unit",
+      "command": "scripts/bin/mono test unit",
       "problemMatcher": [],
       "presentation": {
         "focus": true,
@@ -158,7 +158,7 @@
     {
       "label": "test:integration",
       "type": "shell",
-      "command": "direnv exec . mono test integration all",
+      "command": "scripts/bin/mono test integration all",
       "problemMatcher": [],
       "presentation": {
         "focus": true,
@@ -171,7 +171,7 @@
     {
       "label": "test:perf",
       "type": "shell",
-      "command": "direnv exec . mono test perf",
+      "command": "scripts/bin/mono test perf",
       "problemMatcher": [],
       "presentation": {
         "focus": true,
@@ -188,7 +188,7 @@
     {
       "label": "docs:dev",
       "type": "shell",
-      "command": "direnv exec . mono docs dev",
+      "command": "scripts/bin/mono docs dev",
       "isBackground": true,
       "problemMatcher": [],
       "presentation": {
@@ -202,7 +202,7 @@
     {
       "label": "docs:build",
       "type": "shell",
-      "command": "direnv exec . mono docs build",
+      "command": "scripts/bin/mono docs build",
       "problemMatcher": [],
       "presentation": {
         "focus": true,
@@ -215,7 +215,7 @@
     {
       "label": "docs:preview",
       "type": "shell",
-      "command": "direnv exec . mono docs preview",
+      "command": "scripts/bin/mono docs preview",
       "isBackground": true,
       "problemMatcher": [],
       "presentation": {
@@ -234,7 +234,7 @@
       "label": "examples:todomvc",
       "dependsOn": ["ts:clean:watch"],
       "type": "shell",
-      "command": "direnv exec . mono examples run web-todomvc",
+      "command": "scripts/bin/mono examples run web-todomvc",
       "isBackground": true,
       "problemMatcher": [],
       "presentation": {
@@ -249,7 +249,7 @@
       "label": "examples:linearlite",
       "dependsOn": ["ts:clean:watch"],
       "type": "shell",
-      "command": "direnv exec . mono examples run web-linearlite",
+      "command": "scripts/bin/mono examples run web-linearlite",
       "isBackground": true,
       "problemMatcher": [],
       "presentation": {
@@ -266,7 +266,7 @@
     {
       "label": "circular",
       "type": "shell",
-      "command": "direnv exec . mono circular",
+      "command": "scripts/bin/mono circular",
       "problemMatcher": [],
       "presentation": {
         "focus": true,
@@ -279,7 +279,7 @@
     {
       "label": "update-deps",
       "type": "shell",
-      "command": "direnv exec . mono update-deps",
+      "command": "scripts/bin/mono update-deps",
       "problemMatcher": [],
       "presentation": {
         "focus": true,

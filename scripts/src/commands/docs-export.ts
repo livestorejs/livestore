@@ -20,7 +20,7 @@ export const exportMarkdown = Effect.fn(function* ({
   const workspaceRoot =
     workspaceRootOption ??
     process.env.WORKSPACE_ROOT ??
-    shouldNeverHappen(`WORKSPACE_ROOT is not set. Make sure to run 'direnv allow'`)
+    shouldNeverHappen(`WORKSPACE_ROOT is not set. Run this through 'mono' (scripts/bin/mono), which sets it`)
   const docsRoot = path.join(workspaceRoot, 'docs')
   const contentRoot = path.join(docsRoot, 'src', 'content', 'docs')
   const outputDir =

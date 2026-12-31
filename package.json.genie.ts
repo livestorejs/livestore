@@ -73,6 +73,7 @@ const rootWorkspaceExtraFields = {
    */
   scripts: {
     mono: 'scripts/bin/mono',
+    'setup:browsers': 'pnpm --dir docs exec playwright install chromium',
     check: 'pnpm run ts:check && pnpm run lint',
     'ts:check': '"$(effect-tsgo get-exe-path)" --build tsconfig.dev.json',
     lint: 'scripts/tasks/lint.sh',

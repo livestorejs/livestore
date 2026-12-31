@@ -21,7 +21,8 @@ import { deployToNetlify, purgeNetlifyCdn } from '../shared/netlify.ts'
 import { exportMarkdownCommand } from './docs-export.ts'
 
 const workspaceRoot =
-  process.env.WORKSPACE_ROOT ?? shouldNeverHappen(`WORKSPACE_ROOT is not set. Make sure to run 'direnv allow'`)
+  process.env.WORKSPACE_ROOT ??
+  shouldNeverHappen(`WORKSPACE_ROOT is not set. Run this through 'mono' (scripts/bin/mono), which sets it`)
 const docsPath = `${workspaceRoot}/docs`
 const isGithubAction = process.env.GITHUB_ACTIONS === 'true'
 

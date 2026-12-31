@@ -12,7 +12,8 @@ const paths = [
   'docs/src/utils/verify-contributor-meeting.ts',
   '.github/workflows/contributor-meetings.yml',
   '.github/workflows/contributor-meetings.yml.genie.ts',
-  'scripts/bootstrap-minimal.sh',
+  'scripts/bootstrap.sh',
+  '.bun-version',
   'package.json',
   'pnpm-lock.yaml',
 ]
@@ -20,9 +21,9 @@ const paths = [
 const setup = [
   { uses: 'actions/checkout@v6', with: { 'persist-credentials': false } },
   { uses: 'actions/setup-node@v6', with: { 'node-version': '24' } },
-  { uses: 'oven-sh/setup-bun@v2', with: { 'bun-version': '1.3.13' } },
+  { uses: 'oven-sh/setup-bun@v2', with: { 'bun-version-file': '.bun-version' } },
   { uses: 'pnpm/action-setup@v4', with: { run_install: false } },
-  { name: 'Install locked workspace dependencies', 'timeout-minutes': 2, run: './scripts/bootstrap-minimal.sh' },
+  { name: 'Install locked workspace dependencies', 'timeout-minutes': 2, run: './scripts/bootstrap.sh' },
 ]
 
 export default githubWorkflow({

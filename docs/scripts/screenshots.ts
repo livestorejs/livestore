@@ -1,6 +1,6 @@
 /**
  * Capture example screenshots as LOCAL Astro assets under
- * `docs/src/assets/examples/`. Run via `devenv tasks run docs:screenshots`.
+ * `docs/src/assets/examples/`. Run via `pnpm run docs:screenshots`.
  *
  * Why local assets: the docs production build optimizes these images at build
  * time via the local `sharp` service. Vendoring them (instead of fetching remote

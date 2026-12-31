@@ -420,7 +420,7 @@ const packPackageForPublish = ({ cwd, pkg, version }: { cwd: string; pkg: string
      * `publishConfig`. `pnpm pack` materializes those mappings into the tarball;
      * plain `npm publish <directory>` would publish the source mappings instead.
      */
-    yield* cmd(`DT_PASSTHROUGH=1 DEVENV_TASK_PASSTHROUGH=1 pnpm --dir ${pkgDir} pack --pack-destination ${packDir}`, {
+    yield* cmd(`DT_PASSTHROUGH=1 pnpm --dir ${pkgDir} pack --pack-destination ${packDir}`, {
       shell: true,
     }).pipe(Effect.provide(CurrentWorkingDirectory.fromPath(cwd)))
 
@@ -455,7 +455,7 @@ const publishReleasePackages = ({
     yield* rewriteSnapshotInternalDependencyRanges({ cwd, snapshotPackages: packages, snapshotVersion: version })
 
     /** Rebuild TypeScript so dist/ picks up the release version from package.json (emit-only, type checking is separate). */
-    yield* cmd(`DT_PASSTHROUGH=1 DEVENV_TASK_PASSTHROUGH=1 ${tscBin} --build tsconfig.dev.json --noCheck`, {
+    yield* cmd(`DT_PASSTHROUGH=1 ${tscBin} --build tsconfig.dev.json --noCheck`, {
       shell: true,
     }).pipe(Effect.provide(CurrentWorkingDirectory.fromPath(cwd)))
 
@@ -492,9 +492,7 @@ const publishReleasePackages = ({
       ]
       if (dryRun === true) publishArgs.push('--dry-run')
       if (dryRun === true) {
-        yield* cmd(`DT_PASSTHROUGH=1 DEVENV_TASK_PASSTHROUGH=1 ${publishArgs.join(' ')}`, { shell: true }).pipe(
-          Effect.provide(cwdLayer),
-        )
+        yield* cmd(`DT_PASSTHROUGH=1 ${publishArgs.join(' ')}`, { shell: true }).pipe(Effect.provide(cwdLayer))
         yield* Effect.log(`Dry-ran ${pkg}@${version}`)
       } else {
         yield* submitNpmPackage({
@@ -530,7 +528,8 @@ export const releasePlanCommand = Cli.Command.make(
     npmTag: Cli.Flag.String('npm-tag').pipe(Cli.Flag.withDefault('latest')),
     cwd: Cli.Flag.String('cwd').pipe(
       Cli.Flag.withDefault(
-        process.env.WORKSPACE_ROOT ?? shouldNeverHappen(`WORKSPACE_ROOT is not set. Make sure to run 'direnv allow'`),
+        process.env.WORKSPACE_ROOT ??
+          shouldNeverHappen(`WORKSPACE_ROOT is not set. Run this through 'mono' (scripts/bin/mono), which sets it`),
       ),
     ),
   },
@@ -553,7 +552,8 @@ export const releaseStableCommand = Cli.Command.make(
     ),
     cwd: Cli.Flag.String('cwd').pipe(
       Cli.Flag.withDefault(
-        process.env.WORKSPACE_ROOT ?? shouldNeverHappen(`WORKSPACE_ROOT is not set. Make sure to run 'direnv allow'`),
+        process.env.WORKSPACE_ROOT ??
+          shouldNeverHappen(`WORKSPACE_ROOT is not set. Run this through 'mono' (scripts/bin/mono), which sets it`),
       ),
     ),
     tscBin: Cli.Flag.String('tsc-bin').pipe(Cli.Flag.optional),
@@ -666,7 +666,7 @@ const packReleasePackages = Effect.fn('release.packReleasePackages')(function* (
 }) {
   const tarballs = yield* Effect.gen(function* () {
     yield* rewriteSnapshotInternalDependencyRanges({ cwd, snapshotPackages: packages, snapshotVersion: version })
-    yield* cmd(`DT_PASSTHROUGH=1 DEVENV_TASK_PASSTHROUGH=1 ${tscBin} --build tsconfig.dev.json --noCheck`, {
+    yield* cmd(`DT_PASSTHROUGH=1 ${tscBin} --build tsconfig.dev.json --noCheck`, {
       shell: true,
     }).pipe(Effect.provide(CurrentWorkingDirectory.fromPath(cwd)))
 
@@ -720,7 +720,8 @@ export const packReleaseArtifactCommand = Cli.Command.make(
     outDir: Cli.Flag.String('out-dir').pipe(Cli.Flag.withDescription('Directory to stage core package tarballs')),
     cwd: Cli.Flag.String('cwd').pipe(
       Cli.Flag.withDefault(
-        process.env.WORKSPACE_ROOT ?? shouldNeverHappen(`WORKSPACE_ROOT is not set. Make sure to run 'direnv allow'`),
+        process.env.WORKSPACE_ROOT ??
+          shouldNeverHappen(`WORKSPACE_ROOT is not set. Run this through 'mono' (scripts/bin/mono), which sets it`),
       ),
     ),
     tscBin: Cli.Flag.String('tsc-bin').pipe(Cli.Flag.optional),
@@ -783,7 +784,8 @@ export const packSnapshotCommand = Cli.Command.make(
     outDir: Cli.Flag.String('out-dir'),
     cwd: Cli.Flag.String('cwd').pipe(
       Cli.Flag.withDefault(
-        process.env.WORKSPACE_ROOT ?? shouldNeverHappen(`WORKSPACE_ROOT is not set. Make sure to run 'direnv allow'`),
+        process.env.WORKSPACE_ROOT ??
+          shouldNeverHappen(`WORKSPACE_ROOT is not set. Run this through 'mono' (scripts/bin/mono), which sets it`),
       ),
     ),
     tscBin: Cli.Flag.String('tsc-bin').pipe(Cli.Flag.optional),
@@ -809,7 +811,8 @@ export const releaseSnapshotCommand = Cli.Command.make(
     ),
     cwd: Cli.Flag.String('cwd').pipe(
       Cli.Flag.withDefault(
-        process.env.WORKSPACE_ROOT ?? shouldNeverHappen(`WORKSPACE_ROOT is not set. Make sure to run 'direnv allow'`),
+        process.env.WORKSPACE_ROOT ??
+          shouldNeverHappen(`WORKSPACE_ROOT is not set. Run this through 'mono' (scripts/bin/mono), which sets it`),
       ),
     ),
     versionOption: Cli.Flag.String('version').pipe(Cli.Flag.optional),
@@ -832,7 +835,8 @@ export const releaseNotesExtractCommand = Cli.Command.make(
     plan: Cli.Flag.String('plan').pipe(Cli.Flag.withDefault('release/release-plan.json')),
     cwd: Cli.Flag.String('cwd').pipe(
       Cli.Flag.withDefault(
-        process.env.WORKSPACE_ROOT ?? shouldNeverHappen(`WORKSPACE_ROOT is not set. Make sure to run 'direnv allow'`),
+        process.env.WORKSPACE_ROOT ??
+          shouldNeverHappen(`WORKSPACE_ROOT is not set. Run this through 'mono' (scripts/bin/mono), which sets it`),
       ),
     ),
   },
