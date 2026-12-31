@@ -53,6 +53,14 @@ const actionPins = {
     version: 'v3.24.1',
   },
   cachix: { repo: 'cachix/cachix-action', sha: '38b082610b782e7e93e209c35fd730d399dee866', version: 'v17' },
+  setupBun: { repo: 'oven-sh/setup-bun', sha: '0c5077e51419868618aeaa5fe8019c62421857d6', version: 'v2.2.0' },
+  setupDeno: { repo: 'denoland/setup-deno', sha: '22d081ff2d3a40755e97629de92e3bcbfa7cf2ed', version: 'v2.0.5' },
+  setupOpentofu: {
+    repo: 'opentofu/setup-opentofu',
+    sha: 'a1320f892987e89d278cc92dc5adc984fb93aca4',
+    version: 'v2.0.2',
+  },
+  cache: { repo: 'actions/cache', sha: '55cc8345863c7cc4c66a329aec7e433d2d1c52a9', version: 'v6.1.0' },
 } as const
 
 /** `uses:` pinned to a SHA, annotated with the release tag as a YAML comment. */

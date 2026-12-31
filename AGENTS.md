@@ -47,7 +47,7 @@ The authoritative boundary is
 
 Use the `mono` CLI for common workflows (Full Setup: `mono` is on `PATH` inside `devenv shell`):
 
-- `devenv tasks run lint:full` / `devenv tasks run lint:full:fix` to run the linting checks (Full Setup; Minimal Setup commands are under "Linting" below)
+- `pnpm run lint` / `pnpm run lint:fix` to run the linting checks (see "Linting" below)
 - `mono test <unit|integration|perf>` to run the tests
   - Some tests can take a while to run.
 - `mono ts [--watch] [--clean]` to build the TypeScript code
@@ -62,16 +62,8 @@ Use the `mono` CLI for common workflows (Full Setup: `mono` is on `PATH` inside 
 
 ## Linting
 
-- Full Setup: `devenv tasks run lint:full` is the complete lint gate CI runs.
-- Minimal Setup runs the same binaries and flags for formatting, type-aware lint, and generated-file freshness:
-
-  ```bash
-  pnpm exec oxfmt --check packages tests scripts docs .github
-  pnpm exec oxlint -c .oxlintrc.json --import-plugin --deny-warnings --type-aware --tsconfig tsconfig.dev.json packages tests scripts docs .github
-  bun genie/generate.ts --check
-  ```
-
-  Regenerating after a `.genie.ts` edit (`dt genie:run`), the madge circular-import check, and Nix lint still need `devenv shell`.
+- `pnpm run lint` is the lint gate CI runs, in either setup: formatting, type-aware oxlint, generated-file freshness, circular imports and Markdown imports. `pnpm run lint:fix` formats, fixes and regenerates first.
+- `pnpm run genie` regenerates after a `.genie.ts` edit. Nix formatting (`devenv tasks run lint:nix`) still needs `devenv shell`.
 
 ## TypeScript
 
@@ -91,7 +83,7 @@ Use GitHub issues or an issue checklist for non-trivial work.
 ## Git
 
 - The default branch of this repository is `main`.
-- Before committing, run `devenv tasks run lint:full:fix` to auto-fix most linting errors (on Minimal Setup, run `pnpm exec oxfmt` on the touched paths plus the checks under "Linting"). Make sure there are no type check/lint errors.
+- Before committing, run `pnpm run lint:fix` to auto-fix most linting errors, then `pnpm run check` (type check plus lint). Make sure there are no type check/lint errors.
 
 ### Branch Naming Conventions
 
@@ -103,7 +95,7 @@ Use GitHub issues or an issue checklist for non-trivial work.
 
 - Run the full test suite before pushing: `devenv tasks run test:run`
 - Ensure TypeScript compilation passes: `devenv tasks run ts:check`
-- Use `devenv tasks run lint:full:fix` to automatically fix formatting issues (Minimal Setup: see "Linting")
+- Use `pnpm run lint:fix` to automatically fix formatting issues
 
 ### Issues
 

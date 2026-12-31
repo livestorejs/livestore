@@ -1,3 +1,33 @@
 #!/usr/bin/env sh
+# Entry point of the `mono` CLI. It runs the same from a devenv shell, a plain shell, CI and
+# `package.json` scripts: the workspace root is derived from this file, and the development
+# defaults that devenv used to export are applied only where the caller hasn't set them.
+set -eu
 
-bun $WORKSPACE_ROOT/scripts/src/mono.ts "$@"
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
+export WORKSPACE_ROOT="${WORKSPACE_ROOT:-$root}"
+superproject=$(git -C "$WORKSPACE_ROOT" rev-parse --show-superproject-working-tree 2>/dev/null || true)
+export MONOREPO_ROOT="${MONOREPO_ROOT:-${superproject:-$WORKSPACE_ROOT}}"
+
+export LS_DEV="${LS_DEV:-1}"
+export VITE_LS_DEV="${VITE_LS_DEV:-$LS_DEV}"
+export LIVESTORE_PLAYWRIGHT_DEV_SERVER_PORT="${LIVESTORE_PLAYWRIGHT_DEV_SERVER_PORT:-4444}"
+export NODE_OPTIONS="${NODE_OPTIONS:---disable-warning=ExperimentalWarning}"
+export OTEL_EXPORTER_OTLP_ENDPOINT="${OTEL_EXPORTER_OTLP_ENDPOINT:-http://localhost:4318}"
+export VITE_OTEL_EXPORTER_OTLP_ENDPOINT="${VITE_OTEL_EXPORTER_OTLP_ENDPOINT-$OTEL_EXPORTER_OTLP_ENDPOINT}"
+export OTEL_GRAFANA_URL="${OTEL_GRAFANA_URL:-http://localhost:30003}"
+export GRAFANA_ENDPOINT="${GRAFANA_ENDPOINT:-$OTEL_GRAFANA_URL}"
+export VITE_GRAFANA_ENDPOINT="${VITE_GRAFANA_ENDPOINT:-$GRAFANA_ENDPOINT}"
+export PUPPETEER_SKIP_DOWNLOAD="${PUPPETEER_SKIP_DOWNLOAD:-1}"
+
+# Docs diagrams render through Puppeteer; point it at Playwright's Chromium (`playwright install
+# chromium`) unless the caller chose a browser. Only `mono docs` needs it, so only it pays the lookup.
+if [ "${1:-}" = docs ] && [ -z "${PUPPETEER_EXECUTABLE_PATH:-}" ]; then
+  chromium=$(cd "$WORKSPACE_ROOT/docs" && node -e "process.stdout.write(require('playwright').chromium.executablePath())" 2>/dev/null || true)
+  if [ -n "$chromium" ] && [ -x "$chromium" ]; then export PUPPETEER_EXECUTABLE_PATH="$chromium"; fi
+fi
+
+PATH="$WORKSPACE_ROOT/scripts/bin:$WORKSPACE_ROOT/scripts/node_modules/.bin:$WORKSPACE_ROOT/node_modules/.bin:$PATH"
+export PATH
+
+exec bun "$WORKSPACE_ROOT/scripts/src/mono.ts" "$@"

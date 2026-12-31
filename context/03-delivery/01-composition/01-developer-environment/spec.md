@@ -34,23 +34,24 @@ setups share the committed pnpm lockfile and source tree; they do not claim
 identical tool closures
 ([decision 0003](./.decisions/0003-two-development-lanes.md)).
 
-| Capability                                         | Minimal Setup | Full Setup (Nix + devenv) |
-| -------------------------------------------------- | ------------- | ------------------------- |
-| Frozen workspace install                           | Required      | Required                  |
-| Reference-aware TypeScript build                   | Required      | Required                  |
-| Stable core unit tests                             | Required      | Required                  |
-| Vite application build                             | Required      | Required                  |
-| Local Wrangler build                               | Required      | Required                  |
-| Docs source check                                  | Required      | Required                  |
-| Format and type-aware lint (oxfmt, oxlint)         | Required      | Required                  |
-| Generated-file freshness check                     | Required      | Required                  |
-| Use committed SQLite distribution                  | Required      | Required                  |
-| Browser and Playwright tests                       | Not provided  | Required                  |
-| Full docs build, including diagrams                | Not provided  | Required                  |
-| Genie regeneration                                 | Not provided  | Required                  |
-| Circular-import and Nix lint (rest of `lint:full`) | Not provided  | Required                  |
-| wa-sqlite rebuild                                  | Not provided  | Required                  |
-| Release and infrastructure operations              | Not provided  | Required                  |
+| Capability                                 | Minimal Setup | Full Setup (Nix + devenv) |
+| ------------------------------------------ | ------------- | ------------------------- |
+| Frozen workspace install                   | Required      | Required                  |
+| Reference-aware TypeScript build           | Required      | Required                  |
+| Stable core unit tests                     | Required      | Required                  |
+| Vite application build                     | Required      | Required                  |
+| Local Wrangler build                       | Required      | Required                  |
+| Docs source check                          | Required      | Required                  |
+| Format and type-aware lint (oxfmt, oxlint) | Required      | Required                  |
+| Generated-file freshness check             | Required      | Required                  |
+| Use committed SQLite distribution          | Required      | Required                  |
+| Browser and Playwright tests               | Not provided  | Required                  |
+| Full docs build, including diagrams        | Not provided  | Required                  |
+| Genie regeneration                         | Required      | Required                  |
+| Circular-import and Markdown-import lint   | Required      | Required                  |
+| Nix formatting lint                        | Not provided  | Required                  |
+| wa-sqlite rebuild                          | Not provided  | Required                  |
+| Release and infrastructure operations      | Not provided  | Required                  |
 
 ## Minimal Setup
 
@@ -66,13 +67,12 @@ equivalent install directly after checking the same prerequisites. The
 bootstrap establishes dependency readiness only; it does not claim that
 TypeScript, tests, docs, or the full CI bar have passed.
 
-The format, lint, and generated-file rows use the same repository-pinned
-binaries and flags as the corresponding Full Setup tasks (`lint:check:format`,
-`lint:check:oxlint`, `lint:check:genie`); only their invocation differs.
-`bun genie/generate.ts --check` reports stale outputs without writing them.
-Regenerating after a `.genie.ts` edit, the circular-import check, and Nix
-formatting remain Full Setup work, so `devenv tasks run lint:full` stays the
-complete lint gate.
+The lint rows are one root script, `pnpm run lint` (`scripts/tasks/lint.sh`):
+formatting, type-aware oxlint, generated-file freshness, circular imports and
+Markdown imports, with the same repository-pinned binaries and flags in both
+setups. It is the gate CI's `lint` job runs; `pnpm run lint:fix` formats, fixes
+and regenerates first. `pnpm run genie` regenerates after a `.genie.ts` edit.
+Nix formatting remains Full Setup work (`devenv tasks run lint:nix`).
 
 Committed SQLite distribution artifacts make ordinary use and TypeScript
 changes possible. Rebuilding those artifacts crosses into Full Setup (Nix + devenv)

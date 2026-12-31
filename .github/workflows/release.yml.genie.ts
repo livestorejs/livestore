@@ -1,15 +1,7 @@
 import { prSnapshotReleaseJobs } from '../../genie/lib/pr-snapshot.ts'
 import { prSnapshotAttestationPredicateType, releaseTopologyPath } from '../../genie/pr-snapshot-paths.ts'
-import {
-  bashShellDefaults,
-  githubWorkflow,
-  livestoreSetupSteps,
-  runDevenvTasksBefore,
-  nixDiagnosticsArtifactStep,
-} from '../../genie/repo.ts'
+import { bashShellDefaults, githubWorkflow, livestoreSetupSteps, runTask } from '../../genie/repo.ts'
 import { releaseArtifactJobs } from '../scripts/release-artifact-jobs.ts'
-
-const withNixDiagnosticsOnFailure = (steps: unknown[]) => [...steps, nixDiagnosticsArtifactStep()]
 
 const devtoolsCertificationArtifactsStep = {
   uses: 'actions/upload-artifact@v4',
@@ -31,7 +23,8 @@ const releasePlanPaths = [
   '.github/scripts/validate-stable-docs-release.mjs',
   '.github/scripts/validate-stable-docs-release.test.mjs',
   'genie/repo.ts',
-  'nix/devenv-modules/tasks/local/mono-wrappers.nix',
+  'package.json',
+  'scripts/tasks/**',
   'release/release-plan.json',
   'release/release-notes.md',
   'release/version.json',
@@ -126,7 +119,7 @@ export default githubWorkflow({
         ...livestoreSetupSteps.slice(1),
         {
           name: 'Generate release plan from Changesets',
-          run: runDevenvTasksBefore('release:changeset:version'),
+          run: runTask('changeset:version'),
           env: {
             LIVESTORE_NPM_TAG: '${{ inputs.npm_tag }}',
           },
@@ -139,7 +132,7 @@ export default githubWorkflow({
            * Release body matches what reviewers approved on the release PR.
            */
           name: 'Extract release notes',
-          run: runDevenvTasksBefore('release:notes:extract'),
+          run: runTask('release:notes'),
         },
         {
           name: 'Open release plan PR',
@@ -224,7 +217,7 @@ fi`,
       if: "github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'validate-release-plan')",
       'runs-on': 'ubuntu-24.04',
       defaults: bashShellDefaults,
-      steps: withNixDiagnosticsOnFailure([
+      steps: [
         ...livestoreSetupSteps,
         {
           name: 'Select release plan for validation',
@@ -268,7 +261,7 @@ jq -n \\
         {
           name: 'Dry-run stable package publish',
           if: "github.event_name != 'pull_request' || github.base_ref != 'docs/stable'",
-          run: runDevenvTasksBefore('release:stable:dryrun'),
+          run: runTask('release:stable:dryrun'),
         },
         {
           name: 'Validate published stable docs release',
@@ -294,14 +287,14 @@ echo "LIVESTORE_NPM_TAG=$npm_tag" >> "$GITHUB_ENV"`,
         },
         {
           name: 'Certify DevTools artifact liveness',
-          run: runDevenvTasksBefore('release:devtools-artifact:certify-liveness:no-install'),
+          run: runTask('devtools-artifact:certify-liveness'),
         },
         devtoolsCertificationArtifactsStep,
         {
           name: 'Dry-run DevTools artifact repack',
-          run: runDevenvTasksBefore('release:devtools-artifact:repack-dryrun:no-install'),
+          run: runTask('devtools-artifact:repack', '--dry-run'),
         },
-      ]),
+      ],
     },
 
     ...releaseArtifactJobs({

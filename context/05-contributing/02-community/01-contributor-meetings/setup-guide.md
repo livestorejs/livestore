@@ -81,13 +81,23 @@ For example, moving occurrence one changes October 8 and reanchors later
 meetings:
 
 ```json
-{ "kind": "reschedule", "occurrence": 1, "date": "2026-10-15", "note": "Moved to accommodate contributor availability." }
+{
+  "kind": "reschedule",
+  "occurrence": 1,
+  "date": "2026-10-15",
+  "note": "Moved to accommodate contributor availability."
+}
 ```
 
 Cancelling occurrence one requires choosing the next two dates explicitly:
 
 ```json
-{ "kind": "cancel", "occurrence": 1, "nextDates": ["2026-10-22", "2026-11-05"], "note": "Cancelled because the host is unavailable." }
+{
+  "kind": "cancel",
+  "occurrence": 1,
+  "nextDates": ["2026-10-22", "2026-11-05"],
+  "note": "Cancelled because the host is unavailable."
+}
 ```
 
 These are alternative examples, not two changes to apply together. Preserve
@@ -98,11 +108,11 @@ details. Never edit the Google copy independently to change the schedule.
 
 The workflow validates with Node.js 24, Bun 1.3.13, and the exact pnpm version
 declared in `package.json`, using `scripts/bootstrap-minimal.sh`. Publication
-additionally builds the managed Playwright wrapper from `devenv.lock` through
-`scripts/src/meetings/resolve-playwright.sh`. A cold full development-environment
-bootstrap is not required for schedule updates. Job deadlines are ten minutes
-for validation and thirty minutes for publication. Publication phase limits are
-two minutes for dependencies, two for Nix setup, four for browser resolution,
+additionally installs the Chromium build of the workspace's locked Playwright
+version (`playwright install --with-deps chromium`). A cold full
+development-environment bootstrap is not required for schedule updates. Job
+deadlines are ten minutes for validation and thirty minutes for publication.
+Publication phase limits are two minutes for dependencies, six for the browser,
 eight for site verification, and nine for Google reconciliation, leaving five
 minutes for other action setup and teardown. Site polling itself has a six-minute
 deadline to cover the raw-file cache window. Investigate a slow phase before
