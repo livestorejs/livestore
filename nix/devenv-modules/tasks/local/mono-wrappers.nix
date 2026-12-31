@@ -34,13 +34,15 @@ let
   #
   # The stack is its own pnpm root (it needs effect 4.2 while the workspace pins
   # 4.1), so it is installed here rather than by `pnpm:install`. Credentials are
-  # resolved as environment variables. A value already set wins, so CI passes
-  # its repository secrets directly; otherwise each one is read from 1Password
-  # through op-proxy (LS.DEL.INFRA-R03). CI is the normal path (see
-  # infra-drift.yml); a local run needs only 1Password access.
+  # resolved as environment variables. A value already set wins; otherwise each
+  # one is read from 1Password through op-proxy (LS.DEL.INFRA-R03). Only
+  # maintainers run these tasks: CI runs `infra:check` alone, which needs none
+  # of them (decision 0002, "Maintainers Run The Stack").
   #   - MXBAI_API_KEY          Mixedbread key (the value the stack projects)
   #   - NETLIFY_AUTH_TOKEN     Netlify personal access token
-  #   - CLOUDFLARE_API_TOKEN   Workers Scripts + Secrets Store edit (state store)
+  #   - CLOUDFLARE_API_TOKEN   Workers Scripts + Secrets Store edit (state store);
+  #                            its 1Password reference is not committed, it comes
+  #                            from INFRA_CLOUDFLARE_API_TOKEN_REF (.envrc.local)
   #   - CLOUDFLARE_ACCOUNT_ID  the LiveStore account
   #
   # `INFRA_ADOPT=1` appends `--adopt`, which lets a deploy take over resources
@@ -53,11 +55,15 @@ let
     ${pnpm} install --frozen-lockfile >/dev/null
 
     # op_env VAR REF: export VAR from 1Password unless it is already set.
-    # CI never reads 1Password: a missing repository secret fails by name.
+    # CI holds no credentials for the stack, so it never gets here.
     op_env() {
       if [ -z "''${!1:-}" ]; then
         if [ "''${CI:-}" = "true" ]; then
-          echo "::error::$1 is not set; CI passes it as a repository secret (see .infra/alchemy/README.md)" >&2
+          echo "::error::$1: the infra stack runs only from a maintainer's machine (see .infra/alchemy/README.md)" >&2
+          exit 1
+        fi
+        if [ -z "$2" ]; then
+          echo "$1 is not set, and no 1Password reference for it either (see .infra/alchemy/README.md, Local credentials)" >&2
           exit 1
         fi
         local value
@@ -67,20 +73,12 @@ let
     }
     op_env MXBAI_API_KEY 'op://ialr3ed3depgv523r3bqojsyjq/6lpbvcuq6mdasuheabe3ms7rdm/djua6eaktvatttoxnu6e6qsqai'
     op_env NETLIFY_AUTH_TOKEN 'op://LiveStore/Netlify LiveStore infra/credential'
-    op_env CLOUDFLARE_API_TOKEN 'op://Private/Cloudflare LiveStore/API Tokens/Alchemy'
+    op_env CLOUDFLARE_API_TOKEN "''${INFRA_CLOUDFLARE_API_TOKEN_REF:-}"
     op_env CLOUDFLARE_ACCOUNT_ID 'op://Private/Cloudflare LiveStore/Account ID'
 
     adopt_flag=""
     if [ "''${INFRA_ADOPT:-0}" = "1" ]; then
       adopt_flag="--adopt"
-    fi
-    # CI has no prompt to answer; a dispatched deploy is the reviewed approval.
-    # (`state bootstrap` takes no `--yes`; it gets `--no-input` instead.)
-    yes_flag=""
-    no_input_flag=""
-    if [ "''${CI:-}" = "true" ]; then
-      yes_flag="--yes"
-      no_input_flag="--no-input"
     fi
     alchemy() { ${pnpm} exec alchemy "$@"; }
   '';
@@ -506,12 +504,12 @@ in
       '';
     };
 
-    # Interactive approval locally; in CI the dispatch of `action=deploy` is the approval.
+    # Asks for approval interactively; run only after `infra:plan` shows the intended diff.
     "infra:deploy" = {
       description = "Deploy the infra stack to the prod stage (only after infra:plan shows the intended diff)";
       exec = ''
         ${alchemyPreamble}
-        alchemy deploy --stage prod $adopt_flag $yes_flag
+        alchemy deploy --stage prod $adopt_flag
       '';
     };
 
@@ -520,12 +518,13 @@ in
       description = "Provision the Alchemy state store in the LiveStore Cloudflare account (one-off)";
       exec = ''
         ${alchemyPreamble}
-        alchemy state bootstrap $no_input_flag
+        alchemy state bootstrap
       '';
     };
 
     # Copies the 1Password-canonical Mixedbread key into the `MXBAI_API_KEY`
-    # Actions secret, the one projection CI cannot write with its own token.
+    # Actions secret that docs CI reads (declaring it would need a standing
+    # GitHub token).
     # Uses the operator's existing `gh` login (REST secret writes need
     # collaborator access); the value goes over stdin and is never printed.
     "infra:push-key" = {
@@ -540,7 +539,7 @@ in
 
     # Re-reads every deployed resource and compares it with the last deploy.
     # Exit 2 = drift found, 3 = interrupted deploy left a resource unchecked;
-    # both fail the scheduled CI job. Never repairs: repair is a reviewed deploy.
+    # both exit non-zero. Never repairs: repair is a reviewed deploy.
     "infra:drift" = {
       description = "Fail if live infrastructure has drifted from the last deployed state";
       exec = ''

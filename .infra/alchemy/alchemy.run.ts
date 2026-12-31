@@ -6,15 +6,16 @@
  * the Mixedbread vector stores and every projection of the Mixedbread API key.
  * Intent and rules: context/03-delivery/04-infrastructure/spec.md.
  *
- * It runs from CI (`.github/workflows/infra-drift.yml`, dispatched with
- * `action=plan|deploy`) with the repository's existing Cloudflare and Netlify
- * secrets, or locally through the devenv tasks (`dt infra:plan|deploy|drift`),
- * never through a bare `alchemy` invocation: both pin `--stage prod`.
+ * A maintainer runs it from their machine through the devenv tasks
+ * (`dt infra:plan|deploy|drift`), never through a bare `alchemy` invocation:
+ * the tasks read credentials from 1Password and pin `--stage prod`. CI only
+ * type-checks and tests it offline (`.github/workflows/infra-check.yml`): its
+ * Cloudflare key can change every Worker of the account, so it stays out of
+ * GitHub.
  *
- * Secret flow (LS.DEL.INFRA-R03): 1Password holds the Mixedbread key.
- * `dt infra:push-key` copies it into the `MXBAI_API_KEY` Actions secret (the
- * one projection CI cannot write itself); the stack reads that value and
- * writes the secret env var on both docs sites.
+ * Secret flow (LS.DEL.INFRA-R03): 1Password holds the Mixedbread key. The stack
+ * reads it and writes the secret env var on both docs sites; `dt infra:push-key`
+ * copies it into the `MXBAI_API_KEY` Actions secret that docs CI reads.
  */
 import * as Cloudflare from '@alchemy.run/cloudflare'
 import * as Alchemy from 'alchemy'
@@ -104,7 +105,7 @@ export default Alchemy.Stack(
   Effect.gen(function* () {
     yield* requireProdStage
 
-    /** 1Password-canonical; CI reads the `MXBAI_API_KEY` secret that `dt infra:push-key` writes. */
+    /** 1Password-canonical; the devenv tasks read it from there at run time. */
     const mxbaiApiKey = yield* Config.Redacted('MXBAI_API_KEY')
 
     const docsSearchStoreIdProd = yield* declareDocsSurface('prod', mxbaiApiKey)

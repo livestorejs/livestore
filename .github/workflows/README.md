@@ -231,15 +231,13 @@ and deploys the website, while this workflow updates the external search index.
 The store ids and the `MXBAI_API_KEY` it reads are projections written by the
 infrastructure stack (`.infra/alchemy/`); rotate the key there, not here.
 
-## `infra-drift.yml`
+## `infra-check.yml`
 
-Checks the Alchemy infrastructure stack in `.infra/alchemy/`. PRs touching the
-stack get an offline type-check and provider tests (`dt infra:check`) and, for
-same-repository PRs, a read-only `alchemy plan` against the `prod` stage. A
-weekday schedule and pushes to `main` run `alchemy drift`, which fails the job
-when live resources diverge from the last deploy. The workflow never deploys;
-deploys run from an operator machine (`dt infra:deploy`), see
-[`.infra/alchemy/README.md`](../../.infra/alchemy/README.md).
+Checks the Alchemy infrastructure stack in `.infra/alchemy/` offline: PRs and
+pushes touching it get a type-check and provider tests (`dt infra:check`). It
+holds no credentials and never reads live infrastructure. The stack's Cloudflare
+key stays out of GitHub, so plan, deploy and drift run from a maintainer's
+machine, see [`.infra/alchemy/README.md`](../../.infra/alchemy/README.md).
 
 ## Namespace queue priorities
 

@@ -18,9 +18,8 @@ Alchemy ships no provider (Netlify, Mixedbread), a minimal in-repo provider in
 `.infra/alchemy/src/` covers exactly the declared resource types, with offline
 lifecycle tests. See [.decisions/0002-alchemy-stack.md](./.decisions/0002-alchemy-stack.md).
 
-Entry points are the `.github/workflows/infra-drift.yml` workflow and devenv
-tasks, never bare `alchemy` invocations, so that credential resolution and the
-stage pin cannot be skipped. The stack itself refuses every stage other than
+Entry points are the devenv tasks, never bare `alchemy` invocations, so that
+credential resolution and the stage pin cannot be skipped. The stack itself refuses every stage other than
 `prod`.
 
 - `dt infra:check` — offline type-check and provider tests; no credentials.
@@ -31,14 +30,15 @@ stage pin cannot be skipped. The stack itself refuses every stage other than
 - `dt infra:push-key` — copies the Mixedbread key from 1Password into the
   `MXBAI_API_KEY` Actions secret.
 
-CI runs `check` on PRs, `plan` on same-repository PRs, and `drift` on a weekday
-schedule and on pushes to `main`. Live changes are a manual dispatch
-(`action=plan`, then `action=bootstrap|deploy`), the reviewed approval, run
-with the repository's Netlify deploy secret and a Cloudflare token only for the
-state store (`ALCHEMY_CLOUDFLARE_API_TOKEN`), which the maintainers issue and
-rotate and which never deploys the examples. CI never
-reads 1Password: the Mixedbread key it holds is a projection, not its source
-(`LS.DEL.INFRA-R03`).
+CI (`.github/workflows/infra-check.yml`) runs only `check`, offline, on PRs and
+pushes touching the stack. Everything that reads or changes live
+infrastructure — `plan`, `deploy`, `drift`, `bootstrap` — runs from a
+maintainer's machine, with credentials read from 1Password at run time and
+approved each time. The stack's Cloudflare key (Workers Scripts and Secrets
+Store on the LiveStore account) can change every Worker of that account, so it
+is never stored in GitHub: a public repository's Actions secrets are a place
+one more workflow change away from any reviewer-approved PR. Drift is
+therefore checked when a maintainer runs `dt infra:drift`, not on a schedule.
 
 ## State (LS.DEL.INFRA-R02)
 
@@ -54,8 +54,8 @@ ciphertext, since history is permanent and a passphrase rotation cannot
 retract it.
 
 The store is provisioned once from an operator machine (`alchemy state
-bootstrap`); in CI a missing store fails the run rather than being created as
-a side effect.
+bootstrap`, wrapped as `dt infra:bootstrap`) before the first plan, so that
+creating it is a deliberate step rather than a side effect of a plan.
 
 ## Ownership Model (LS.DEL.INFRA-R04)
 
@@ -98,18 +98,18 @@ bounded by every deploy rewriting the value from 1Password.
 
 1Password holds every credential value. Local tasks resolve them through
 `op-proxy` at run time and pass them as process environment; nothing is read
-from a file in the working tree. CI uses repository secrets.
+from a file in the working tree. CI holds no credentials for the stack.
 
 The Mixedbread API key has exactly one source, and every copy is written from
 it by a declared step:
 
-| Projection                                                                             | Written by                   |
-| -------------------------------------------------------------------------------------- | ---------------------------- |
-| `MXBAI_API_KEY` GitHub Actions secret (sync-docs, deploy-prod search, the stack in CI) | `dt infra:push-key`          |
-| `MXBAI_API_KEY` on `livestore-docs` and `livestore-docs-dev` (Netlify secret)          | the stack (`Netlify.EnvVar`) |
+| Projection                                                                    | Written by                   |
+| ----------------------------------------------------------------------------- | ---------------------------- |
+| `MXBAI_API_KEY` GitHub Actions secret (sync-docs, deploy-prod search)         | `dt infra:push-key`          |
+| `MXBAI_API_KEY` on `livestore-docs` and `livestore-docs-dev` (Netlify secret) | the stack (`Netlify.EnvVar`) |
 
-The Actions secret sits outside the stack because the CI token cannot write
-Actions secrets and a dedicated GitHub token would be one more credential to
+The Actions secret sits outside the stack because declaring it needs a token
+that can write Actions secrets and a dedicated GitHub token would be one more credential to
 hold and rotate; `push-key` uses the operator's existing `gh` login.
 
 The vector store ids are not credentials. The stack projects them onto each
@@ -117,8 +117,8 @@ site (`MXBAI_VECTOR_STORE_ID`); the `MXBAI_VECTOR_STORE_ID_{PROD,DEV}` Actions
 secrets hold the same ids, which are stable because the stores are adopted and
 protected.
 
-A rotation is: replace the value in 1Password, `dt infra:push-key`, dispatch a
-deploy, rebuild both docs sites (Netlify bakes env vars into the build), revoke
+A rotation is: replace the value in 1Password, `dt infra:push-key`,
+`dt infra:deploy`, rebuild both docs sites (Netlify bakes env vars into the build), revoke
 the old key. The runbook is `.infra/alchemy/README.md`.
 
 ## Provider Surfaces

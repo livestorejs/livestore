@@ -87,6 +87,9 @@ records carry `RemovalPolicy.protect()`.
 
 ## CI Deploys With Existing Secrets; The Actions Secret Leaves The Stack
 
+Superseded by "Maintainers Run The Stack; Its Cloudflare Key Stays Out Of
+GitHub" below.
+
 Amended before acceptance (2026-12-29). The owner approves 1Password reads but
 does not want new standing tokens minted for the stack. Declaring the Actions
 secrets in the stack needs a GitHub token that can write them, and deploying
@@ -104,3 +107,27 @@ the operator's existing `gh` login.
 
 Cost: a key overwritten out of band in the Actions secret is invisible to drift
 detection; the next rotation rewrites it.
+
+## Maintainers Run The Stack; Its Cloudflare Key Stays Out Of GitHub
+
+Amended before acceptance (2026-12-31), by the owner. The existing examples
+token cannot reach the Secrets Store, so the state store needs its own
+Cloudflare key: Workers Scripts and Secrets Store edit on the whole LiveStore
+account. Through a Worker such a key can read every bucket and stored secret of
+the account and replace any other Worker. The owner chose to keep it out of
+GitHub entirely. Maintainers run `plan`, `deploy`, `drift` and `bootstrap` from
+their machine, reading credentials from 1Password through `op-proxy` with
+approval each time. The maintainers' credential tooling issues and rotates the
+key, and its 1Password reference is not committed. CI keeps the offline
+`check`.
+
+| Option                                                | Rejected because                                                                                                  |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| An Actions secret, as the CI deploy above assumed     | A public repository's secret is one workflow change away from any reviewed PR; this key reaches the whole account |
+| An Actions secret behind a `main`-only environment    | Narrower, but still a standing copy of an account-wide key outside 1Password                                      |
+| Widen the examples' deploy token to the Secrets Store | Gives every example deploy account-wide secret access                                                             |
+
+Cost: drift is checked when a maintainer runs `dt infra:drift`, not on a
+schedule, and PRs that change the stack show no plan. The reviewer runs
+`dt infra:plan` on the branch before approving a change that touches live
+resources.

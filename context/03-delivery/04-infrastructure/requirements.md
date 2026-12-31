@@ -15,8 +15,8 @@ node answers "who owns the account and where does its configuration live", not
 Builds on the parent [requirements.md](../requirements.md). Grounded in
 `.infra/alchemy/` (the `LivestoreInfra` Alchemy stack),
 `.github/workflows/` (Namespace-hosted runners, Netlify docs deploy, Cloudflare
-Workers example deploys, the dispatched infra workflow), and the `dt infra:*`
-devenv tasks.
+Workers example deploys, the offline infra check), and the `dt infra:*`
+devenv tasks that maintainers run.
 
 These requirements describe the target state. Today the docs search stores,
 the docs sites' search env vars and custom domains, and the hand-authored
@@ -77,5 +77,5 @@ the docs sites' search env vars and custom domains, and the hand-authored
   write-only in the Netlify API). How projection drift is detected, or why
   detecting it is unnecessary, is undecided. Today it is bounded, not
   detected: every rotation rewrites both copies from 1Password
-  (`dt infra:push-key`, then a dispatched deploy), and a stale Actions secret
+  (`dt infra:push-key`, then `dt infra:deploy`), and a stale Actions secret
   surfaces as a 401 in the next docs index sync.
