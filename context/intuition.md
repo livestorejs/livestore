@@ -83,7 +83,7 @@ This directory is the root of LiveStore's intent layer. Six branches:
   release.
 - `04-docs/` — how user-facing docs derive from this tree.
 - `05-contributing/` — how people and proposals (RFCs) flow into the project.
-- `06-sustainability/` — licensing, sponsorship, and staying maintained
+- `06-sustainability/` — licensing, funding, and staying maintained
   without a company.
 
 Branches nest: subsystems with real surface area carry child nodes of their

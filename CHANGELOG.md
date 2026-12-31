@@ -276,7 +276,7 @@ For maintainers and contributors:
 
 - **Effect 4 / LiveStore 0.5:** Upgrade application dependencies and schema APIs
   from Effect 3 to stable Effect 4. Follow the
-  [0.4 to 0.5 upgrade guide](https://docs.livestore.dev/misc/upgrading-0.4-to-0.5/)
+  [0.4 to 0.5 upgrade guide](https://docs.livestore.dev/misc/upgrading-04-to-05/)
   for peer packages, schema substitutions, removed utilities, commit callbacks
   and Cloudflare DO-RPC changes
   ([#1310](https://github.com/livestorejs/livestore/issues/1310),
