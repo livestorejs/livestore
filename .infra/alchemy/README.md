@@ -43,7 +43,10 @@ is bootstrapped once, explicitly (cutover step 2).
 
 CI is the normal path: dispatch the `Infrastructure drift` workflow with
 `action=plan`, read the diff, then dispatch `action=deploy`. It uses the
-repository's existing Cloudflare and Netlify secrets.
+repository's Netlify secret and `ALCHEMY_CLOUDFLARE_API_TOKEN`, a Cloudflare
+token only for the state store (Workers Scripts, Secrets Store and Account
+Settings Read on the LiveStore account). The examples' `CLOUDFLARE_API_TOKEN`
+is not used here.
 
 ```bash
 gh workflow run infra-drift.yml -f action=plan
@@ -108,7 +111,9 @@ OpenTofu owned nothing server-side: its state was committed, encrypted, in this
 repository. Removing the HCL and the state file is the whole teardown. **Never
 run `tofu destroy`**: it would delete the live env vars and DNS records.
 
-1. `dt infra:push-key` (the `MXBAI_API_KEY` Actions secret was stale).
+1. `dt infra:push-key` (the `MXBAI_API_KEY` Actions secret was stale), and
+   set the `ALCHEMY_CLOUDFLARE_API_TOKEN` Actions secret from the issued
+   state-store token.
 2. Dispatch `action=bootstrap` once (creates the state store Worker).
 3. Dispatch `action=plan` with `adopt=true`: expect only adoptions and the two
    secret env var writes. Any DNS, domain or store create/replace means an

@@ -34,9 +34,11 @@ const stackPaths = ['.infra/alchemy/**', '.github/workflows/infra-drift.yml']
 
 /** Provider credentials for the read-only plan and drift jobs. */
 const providerEnv = {
-  // The LiveStore account token that already deploys the examples; it also
-  // hosts the Alchemy state store (Workers Scripts + Secrets Store).
-  CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
+  // Only for the Alchemy state store: Workers Scripts, Secrets Store and
+  // Account Settings Read on the LiveStore account. Declared as
+  // `cloudflare/livestore/infra-ci` in the credentials flake, which issues and
+  // rotates it; the examples' deploy token (`CLOUDFLARE_API_TOKEN`) stays apart.
+  CLOUDFLARE_API_TOKEN: '${{ secrets.ALCHEMY_CLOUDFLARE_API_TOKEN }}',
   CLOUDFLARE_ACCOUNT_ID: '${{ secrets.CLOUDFLARE_ACCOUNT_ID }}',
   NETLIFY_AUTH_TOKEN: '${{ secrets.NETLIFY_AUTH_TOKEN }}',
   MXBAI_API_KEY: '${{ secrets.MXBAI_API_KEY }}',
