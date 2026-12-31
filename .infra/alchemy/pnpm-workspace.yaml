@@ -1,0 +1,31 @@
+# Standalone pnpm root for the Alchemy infrastructure stack.
+#
+# Deliberately NOT a member of the repository workspace: Alchemy v2 requires
+# `effect ~4.2`, while the root workspace pins `effect` to 4.1.x through
+# `overrides`. A separate root keeps both resolutions honest instead of forcing
+# one onto the other. Install with `pnpm install --dir .infra/alchemy`.
+packages:
+  - .
+
+strictPeerDependencies: true
+# Alchemy's own monorepo builds against `effect` 4.2.0 while its transitive
+# `@distilled.cloud/*` clients still declare `effect ~4.1.7`; upstream resolves
+# the same mismatch by overriding to 4.2.0. Mirror that, explicitly, instead of
+# turning strict peer checking off.
+overrides:
+  effect: 4.2.0
+peerDependencyRules:
+  allowedVersions:
+    effect: 4.2.0
+    typescript: '>=6.0.0'
+    unenv: 2.0.0-rc.25
+dedupePeerDependents: true
+ignoreScripts: true
+verifyStoreIntegrity: true
+strictStorePkgContentCheck: true
+sideEffectsCache: false
+pmOnFail: ignore
+supportedArchitectures:
+  os: [linux, darwin]
+  cpu: [x64, arm64]
+  libc: [glibc, musl]

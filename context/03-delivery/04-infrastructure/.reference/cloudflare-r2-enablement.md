@@ -1,8 +1,8 @@
 # Cloudflare R2 enablement is an account-level, human-only action
 
-External platform constraint, recorded because the remote-state design in
-[spec.md](../spec.md) depends on it, and because
-[requirements.md](../requirements.md) `LS.DEL.INFRA-R01` will need it as
+External platform constraint, recorded because it ruled R2 out as the state
+backend ([decision 0002](../.decisions/0002-alchemy-stack.md)), and because
+[requirements.md](../requirements.md) `LS.DEL.INFRA-R01` may need it as
 declared infrastructure grows.
 
 ## The constraint
@@ -22,12 +22,9 @@ practical cost of enablement is attaching a payment method, not usage.
 
 ## Why it matters here
 
-R2 is the intended home for OpenTofu state once state must leave the
-repository. It is also part of the surface that
-livestorejs/livestore#1244 will manage, so the same account work unblocks both
-— the state backend and the managed resources are on the same account.
-
-Note the ordering hazard this creates: the trigger for needing remote state
-(declaring a resource whose state carries secret material) can arrive in the
-same change that would declare Cloudflare resources. Enablement should
-therefore happen before that work starts, not during it.
+R2 is no longer on the state path: Alchemy's Cloudflare state store uses a
+Durable Object and the Secrets Store instead
+([decision 0002](../.decisions/0002-alchemy-stack.md)). Before that, R2 was the
+intended home for OpenTofu state once state had to leave the
+repository. R2 can still become a managed resource under
+livestorejs/livestore#1244, which is the only remaining reason to enable it.

@@ -7,6 +7,13 @@ against provider `netlify/netlify` v0.4.4.
 Each entry is a case where the live API can do something the provider cannot,
 so the config is silent about it by necessity rather than by choice.
 
+Since the move to Alchemy ([decision 0002](../.decisions/0002-alchemy-stack.md))
+the Netlify resources use an in-repo provider that calls the API directly. The
+first limitation below no longer applies — `Netlify.SiteDomains` sends
+`custom_domain: null` and releases a claim itself — and is kept as the reason
+the in-repo provider is shaped that way. The second is a limitation of the
+Netlify API and still applies.
+
 ## A custom domain cannot be released
 
 `netlify_site_domain_settings` can set `custom_domain`, but not remove one:

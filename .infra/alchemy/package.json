@@ -1,0 +1,24 @@
+{
+  "name": "@local/infra",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Alchemy stack for LiveStore's third-party infrastructure (see README.md)",
+  "type": "module",
+  "packageManager": "pnpm@12.17.0",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.88",
+    "@effect/platform-node": "4.2.0",
+    "alchemy": "2.0.0-beta.88",
+    "effect": "4.2.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261217.1",
+    "@types/node": "25.3.3",
+    "typescript": "7.0.2",
+    "vitest": "4.1.9"
+  }
+}

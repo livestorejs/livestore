@@ -1,0 +1,6 @@
+# Alchemy writes local state, logs and caches here. State for this stack lives
+# in the remote Cloudflare state store; nothing under .alchemy/ is ever committed.
+.alchemy/
+node_modules/
+.env
+.env.*

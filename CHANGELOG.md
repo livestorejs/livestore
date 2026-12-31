@@ -89,6 +89,14 @@ Install this release with `npm install @livestore/livestore@0.5.1`.
 
 For maintainers and contributors:
 
+- **Infrastructure as code:** One Alchemy stack in `.infra/alchemy/` replaces the
+  OpenTofu Netlify configuration and also declares the Mixedbread search stores
+  and every projection of the Mixedbread API key (GitHub Actions secrets, docs
+  site env vars), so a key rotation is a single `dt infra:deploy`. State moves
+  from committed ciphertext to a Cloudflare Durable Object state store.
+  Maintainers plan, deploy and check drift from their machine; CI only
+  type-checks and tests the stack, and holds no key for it
+  ([#1244](https://github.com/livestorejs/livestore/issues/1244)).
 - **DevTools tests:** Keep the normal-version browser suite and run two additional
   real-session web scenarios with deliberate app/worker package-version skew
   ([#1740](https://github.com/livestorejs/livestore/pull/1740)).
