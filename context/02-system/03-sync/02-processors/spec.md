@@ -429,8 +429,10 @@ leader's hash, and the session materializer compares it with its own
 
 ### Observability and test hooks
 
-`syncState.changes` streams a queue the owner offers to on every state change;
-it is for debugging and observability only (`:91`, `:829-832`). With
+`syncState.changes` streams a `PubSub` the owner publishes to on every state
+change, so each subscriber sees every change; a new subscriber starts with the
+latest one. It backs `store.subscribeSyncStatus` and is otherwise for debugging
+and observability only (`:96`, `:834-837`). With
 `confirmUnsavedChanges`, a `beforeunload` handler warns while pending events
 exist (`:790-804`). Deterministic `rebaseBarriers` pause the runner (never the
 owner) at two labeled points around push cancellation and the end of a rebasing
