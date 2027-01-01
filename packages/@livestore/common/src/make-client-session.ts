@@ -112,10 +112,7 @@ export const makeClientSession = <R>({
                 yield* Effect.addFinalizer(() => sendDisconnect)
 
                 // Disconnect on before unload
-                yield* Effect.acquireRelease(
-                  Effect.sync(() => registerBeforeUnload(() => sendDisconnect.pipe(Effect.runFork))),
-                  (unsub) => Effect.sync(() => unsub()),
-                )
+                yield* unloadGate.onUnload(sendDisconnect)
 
                 yield* connectDevtoolsToStore(clientSessionDevtoolsChannel)
               },

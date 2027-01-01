@@ -88,11 +88,8 @@ export const bootDevtools = Effect.fn('@livestore/common:leader-thread:devtools:
           mode,
         })
 
-        // Otherwise the channel would reconnect to DevTools and keep serving the old data
-        yield* Effect.acquireRelease(
-          Effect.sync(() => registerBeforeUnload(() => channel.shutdown.pipe(Effect.runFork))),
-          (unregister) => Effect.sync(() => unregister()),
-        )
+        // Otherwise DevTools could still load this page's data while it waits for the next page
+        yield* unloadGate.onUnload(channel.shutdown)
 
         const sendMessage: SendMessageToDevtools = (message) =>
           channel
