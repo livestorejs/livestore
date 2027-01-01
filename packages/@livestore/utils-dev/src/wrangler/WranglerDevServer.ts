@@ -113,6 +113,13 @@ export const make = (args: Options) =>
       catch: (cause) => new Cause.UnknownError(cause),
     })
 
+    // Servers started in parallel (e.g. one per test file) must not share a state directory:
+    // workerd then fails to start with `database is locked: SQLITE_BUSY`.
+    // Registered before the server's finalizer, so it's removed after the server has stopped.
+    const stateDir = yield* Effect.acquireRelease(fs.makeTempDirectory({ prefix: 'livestore-wrangler-' }), (dir) =>
+      fs.remove(dir, { recursive: true, force: true }).pipe(Effect.ignore),
+    )
+
     const readiness = args.readiness ?? {}
     const startupTimeout = readiness.startupTimeout ?? Duration.seconds(IS_CI === true ? 30 : 10)
     const startupTimeoutDuration = Duration.fromInputUnsafe(startupTimeout)
@@ -121,7 +128,7 @@ export const make = (args: Options) =>
         config: configPath,
         port: preferredPort,
         inspectorPort: args.inspectorPort ?? 0,
-        persistTo: path.join(args.cwd, '.wrangler/state'),
+        persistTo: stateDir,
         logLevel: showLogs === true ? 'debug' : 'none',
         experimental: {
           disableExperimentalWarning: true,
