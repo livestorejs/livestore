@@ -28,7 +28,7 @@
     "@vitejs/plugin-react": "5.1.2",
     "typescript": "6.0.3",
     "vite": "7.3.1",
-    "wrangler": "4.42.2"
+    "wrangler": "4.177.0"
   },
   "engines": {
     "node": ">=24.0.0"
