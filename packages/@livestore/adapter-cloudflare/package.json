@@ -50,7 +50,7 @@
     "@livestore/utils": "workspace:^"
   },
   "devDependencies": {
-    "wrangler": "4.42.2"
+    "wrangler": "4.177.0"
   },
   "peerDependencies": {
     "@effect/opentelemetry": "^4.1.4",

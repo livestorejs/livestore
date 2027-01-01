@@ -28,4 +28,4 @@ pnpm --filter livestore-example-web-linearlite run build
 pnpm --filter livestore-example-web-linearlite run wrangler:deploy
 ```
 
-The build command emits both the web assets and the worker script that the deploy step uploads to Cloudflare using `wrangler@4.42.2`.
+The build command emits both the web assets and the worker script that the deploy step uploads to Cloudflare using `wrangler@4.177.0`.
