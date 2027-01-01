@@ -7,10 +7,16 @@
 import { expect } from 'vitest'
 
 import { Vitest } from '@livestore/utils-dev/node-vitest'
-import { Effect, Result, Schema, WebChannel } from '@livestore/utils/effect'
+import { Effect, Option, Result, Schema, SchemaBinary, WebChannel } from '@livestore/utils/effect'
 
 import * as MeshSchema from './mesh-schema.ts'
-import { MessageBinary, WSEdgeInit, WSEdgePayload } from './websocket-edge.ts'
+import { MessageBinary, WSEdgeInit, WSEdgeMessage, WSEdgePayload } from './websocket-edge.ts'
+
+const roundtrip = Effect.fn(function* (payload: unknown) {
+  const encoded = yield* Schema.encodeEffect(MessageBinary)({ _tag: 'WSEdgePayload', from: 'test-node', payload })
+  const decoded = yield* Schema.decodeEffect(MessageBinary)(encoded)
+  return decoded._tag === 'WSEdgePayload' ? decoded.payload : expect.fail('Expected a payload message')
+})
 
 Vitest.describe('websocket-edge', () => {
   /**
@@ -59,6 +65,75 @@ Vitest.describe('websocket-edge', () => {
       }
     }).pipe(Vitest.withTestCtx(test)),
   )
+
+  Vitest.live.each([
+    ['undefined', undefined],
+    ['own key with undefined', { origin: undefined }],
+    ['undefined in array', [1, undefined, 2]],
+    ['Uint8Array', { snapshot: new Uint8Array([0, 1, 255]) }],
+    ['large Uint8Array', { snapshot: new Uint8Array(100_000).fill(7) }],
+    ['Set', { refs: new Set(['a', 'b']) }],
+    ['Map', { byKey: new Map([['a', { value: undefined }]]) }],
+    ['Option.some', { metadata: Option.some({ createdAt: 'now' }) }],
+    ['Option.some(undefined)', { metadata: Option.some(undefined) }],
+    ['Option.none', { metadata: Option.none() }],
+    ['Date', { at: new Date(0) }],
+    ['bigint', { id: 12345678901234567890n }],
+    ['non-finite numbers', [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]],
+    ['nested collections', new Set([new Map([['k', [new Set([undefined, new Uint8Array([1])])]]])])],
+    ['plain JSON', { a: [1, 'b', null, { c: true }] }],
+  ])('should preserve payload: %s', ([, payload], test) =>
+    Effect.gen(function* () {
+      expect(yield* roundtrip(payload)).toStrictEqual(payload)
+    }).pipe(Vitest.withTestCtx(test)),
+  )
+
+  Vitest.live('should give received bytes their own buffer so they can be transferred', (test) =>
+    Effect.gen(function* () {
+      const { bytes } = yield* roundtrip({ bytes: new Uint8Array([1, 2, 3]) })
+      expect(bytes.buffer.byteLength).toBe(3)
+    }).pipe(Vitest.withTestCtx(test)),
+  )
+
+  Vitest.live('should keep `__proto__` keys as data', (test) =>
+    Effect.gen(function* () {
+      const payload = JSON.parse('{"__proto__":{"polluted":true}}')
+      payload.other = undefined
+      const received = yield* roundtrip(payload)
+      expect(Object.keys(received).toSorted()).toEqual(['__proto__', 'other'])
+      expect(received.polluted).toBeUndefined()
+    }).pipe(Vitest.withTestCtx(test)),
+  )
+
+  /** DevTools ships its own copy of webmesh, so both ends of an edge can have different versions. */
+  Vitest.describe('peers from before `nonJson` (up to 0.5.1)', () => {
+    const LegacyMessageBinary = SchemaBinary.toCodec(WSEdgeMessage)
+    const message = (payload: unknown) => WSEdgePayload.make({ from: 'test-node', payload })
+
+    Vitest.live('should send the same bytes for JSON payloads and init messages', (test) =>
+      Effect.gen(function* () {
+        for (const msg of [message({ a: [1, 'b', null] }), WSEdgeInit.make({ from: 'test-node' })]) {
+          const current = yield* Schema.encodeEffect(MessageBinary)(msg)
+          const legacy = yield* Schema.encodeEffect(LegacyMessageBinary)(msg)
+          expect([...current]).toEqual([...legacy])
+        }
+      }).pipe(Vitest.withTestCtx(test)),
+    )
+
+    Vitest.live('should be able to read frames with non-JSON values like before', (test) =>
+      Effect.gen(function* () {
+        const encoded = yield* Schema.encodeEffect(MessageBinary)(message({ a: 1, batchId: undefined }))
+        expect(yield* Schema.decodeEffect(LegacyMessageBinary)(encoded)).toStrictEqual(message({ a: 1 }))
+      }).pipe(Vitest.withTestCtx(test)),
+    )
+
+    Vitest.live('should be able to send frames to us', (test) =>
+      Effect.gen(function* () {
+        const encoded = yield* Schema.encodeEffect(LegacyMessageBinary)(message({ a: 1 }))
+        expect(yield* Schema.decodeEffect(MessageBinary)(encoded)).toStrictEqual(message({ a: 1 }))
+      }).pipe(Vitest.withTestCtx(test)),
+    )
+  })
 
   /**
    * Test that mapSchema(Packet) includes WebChannel internal messages.

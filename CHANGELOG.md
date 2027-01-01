@@ -18,6 +18,12 @@ Install the development build with `npm install @livestore/livestore@dev`.
   artifact's version. Stable releases use the `LiveStore Devtools` name.
   Prereleases use `LiveStore Devtools (Dev Build)` and retain their full version in `version_name`
   ([#1744](https://github.com/livestorejs/livestore/pull/1744)).
+- **DevTools:** WebSocket connections (Expo and Node) keep values JSON can't
+  represent, such as `undefined`, binary data and sets. Since the Effect 4
+  upgrade they got lost, so sessions without a browser origin weren't discovered
+  and database exports failed. Both sides of the connection need this version
+  ([#1787](https://github.com/livestorejs/livestore/issues/1787)). Thanks
+  @pottedmeat for the report.
 
 ### Changed
 

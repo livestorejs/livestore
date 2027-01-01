@@ -10,6 +10,7 @@ import {
   Schedule,
   Schema,
   SchemaBinary,
+  SchemaTransformation,
   Scope,
   Socket,
   Stream,
@@ -18,6 +19,7 @@ import {
 
 import * as WebmeshSchema from './mesh-schema.ts'
 import type { MeshNode } from './node.ts'
+import { joinPayload, NonJsonValue, splitPayload } from './websocket-payload.ts'
 
 export const WSEdgeInit = Schema.TaggedStruct('WSEdgeInit', {
   from: Schema.String,
@@ -30,7 +32,29 @@ export const WSEdgePayload = Schema.TaggedStruct('WSEdgePayload', {
 
 export const WSEdgeMessage = Schema.Union([WSEdgeInit, WSEdgePayload])
 
-export const MessageBinary = SchemaBinary.toCodec(WSEdgeMessage)
+/** `nonJson` is only set when needed, so other frames stay the same for peers which don't know it. */
+const WSEdgePayloadFrame = Schema.TaggedStruct('WSEdgePayload', {
+  from: Schema.String,
+  payload: Schema.Any,
+  nonJson: Schema.optional(Schema.Array(NonJsonValue)),
+})
+
+export const MessageBinary = SchemaBinary.toCodec(Schema.Union([WSEdgeInit, WSEdgePayloadFrame])).pipe(
+  Schema.decodeTo(
+    Schema.toType(WSEdgeMessage),
+    SchemaTransformation.transform({
+      decode: (frame) =>
+        frame._tag === 'WSEdgeInit'
+          ? frame
+          : { _tag: frame._tag, from: frame.from, payload: joinPayload(frame.payload, frame.nonJson ?? []) },
+      encode: (message) => {
+        if (message._tag === 'WSEdgeInit') return message
+        const { json, nonJson } = splitPayload(message.payload)
+        return { ...message, payload: json, ...(nonJson.length > 0 ? { nonJson } : {}) }
+      },
+    }),
+  ),
+)
 
 export type SocketType =
   | {
