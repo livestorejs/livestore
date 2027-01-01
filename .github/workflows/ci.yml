@@ -124,98 +124,38 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-      - # v3.24.1
-        name: Install Nix
-        uses: DeterminateSystems/determinate-nix-action@92957199488000b908fdad19f63711000965d8f3
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
+      - # v4.4.0
+        name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          extra-conf: |
-            experimental-features = nix-command flakes
-            accept-flake-config = true
-            connect-timeout = 10
-            stalled-download-timeout = 60
-            download-attempts = 3
-            extra-substituters = 
-            extra-trusted-public-keys = 
-            access-tokens = github.com=${{ github.token }}
-            extra-substituters = https://cache.nixos.org
-            extra-trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
-            ${{ runner.os == 'Linux' && 'sandbox = true' || '' }}
-            ${{ runner.os == 'Linux' && 'sandbox-fallback = false' || '' }}
-          summarize: true
-      - name: Prepare CI helper scripts
-        shell: bash
-        run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && set -euo pipefail
-          scripts_src='genie/ci-scripts'
-          scripts_dst='${{ runner.temp }}/composition-state/ci-runtime'
-          if [ ! -d "$scripts_src" ]; then
-            echo "::error::CI helper script directory is missing: $scripts_src"
-            exit 1
-          fi
-          rm -rf "$scripts_dst"
-          mkdir -p "$scripts_dst"
-          cp -R "$scripts_src/." "$scripts_dst/"
-          rm -f "$scripts_dst"/*.genie.ts
-          chmod +x "$scripts_dst"/*.sh
-      - name: Provide cachix CLI from nixpkgs
-        shell: bash
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          out=$(nix build --no-link --print-out-paths nixpkgs#cachix)
-          echo "$out/bin" >> "$GITHUB_PATH"
-      - # v17
-        name: Enable Cachix cache
-        uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866
+          node-version: '24'
+      - # v2.2.0
+        name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
-          name: livestore
-          skipPush: true
-      - name: Use pinned devenv from lock
+          bun-version: 1.4.4
+      - name: Install pnpm
         run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && DEVENV_REV=$(jq -r .nodes.devenv.locked.rev 'devenv.lock')
-          if [ -z "$DEVENV_REV" ] || [ "$DEVENV_REV" = "null" ]; then
-            printf '::error::%s missing .nodes.devenv.locked.rev\n' 'devenv.lock'
-            exit 1
-          fi
-          echo "DEVENV_REV=$DEVENV_REV" >> "$GITHUB_ENV"
-          echo "Pinned devenv rev: $DEVENV_REV"
-        shell: bash
-      - name: Isolate pnpm state
-        shell: bash
+          npm install --global --no-fund --no-audit "$(node -p "require('./package.json').packageManager")"
+          echo "PNPM_STORE_PATH=$(pnpm store path --silent)" >> "$GITHUB_ENV"
+      - # v6.1.0
+        name: Restore pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ env.PNPM_STORE_PATH }}
+          key: "pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'examples/pnpm-lock.yaml') }}"
+          restore-keys: 'pnpm-store-${{ runner.os }}-'
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Add workspace binaries to PATH
         run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && set -euo pipefail
-          mkdir -p "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" "${{ runner.temp }}/composition-state/pnpm-home" .devenv
-          member_store=.devenv/pnpm-store-pure-v1
-          if [ -L "$member_store" ]; then
-            if [ "$(readlink "$member_store")" != "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" ]; then
-              echo "::error::owned member pnpm store symlink has the wrong target: $member_store" >&2
-              exit 1
-            fi
-          elif [ -e "$member_store" ]; then
-            echo "::error::refusing non-symlink owned member pnpm store path: $member_store" >&2
-            exit 1
-          else
-            ln -s "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" "$member_store"
-          fi
-          echo "PNPM_STORE_DIR=${{ runner.temp }}/composition-state/pnpm-store-pure-v1" >> "$GITHUB_ENV"
-          echo "PNPM_CONFIG_STORE_DIR=${{ runner.temp }}/composition-state/pnpm-store-pure-v1" >> "$GITHUB_ENV"
-          echo "PNPM_HOME=${{ runner.temp }}/composition-state/pnpm-home" >> "$GITHUB_ENV"
-      - name: Resolve devenv
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'resolve devenv (devenv.lock)' 'cd "${GITHUB_WORKSPACE:-$PWD}" && '"'"'${{ runner.temp }}/composition-state/ci-runtime/resolve-devenv.sh'"'"' '"'"'devenv.lock'"'"''
-        shell: bash
+          echo "$GITHUB_WORKSPACE/scripts/bin" >> "$GITHUB_PATH"
+          echo "$GITHUB_WORKSPACE/scripts/node_modules/.bin" >> "$GITHUB_PATH"
+          echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
       - name: Test snapshot artifact boundary
         run: node --test .github/scripts/pr-snapshot-artifact.test.mjs
       - name: Pack exact-SHA snapshot
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'devenv tasks run release:snapshot:pack:git-sha' 'cd "${GITHUB_WORKSPACE:-$PWD}" && if [ -n "${NIX_CONFIG:-}" ]; then NIX_CONFIG_WITH_APPEND=$(printf '"'"'%s\n%s'"'"' "$NIX_CONFIG" '"'"'restrict-eval = false'"'"'); else NIX_CONFIG_WITH_APPEND='"'"'restrict-eval = false'"'"'; fi; NIX_CONFIG="$NIX_CONFIG_WITH_APPEND" DEVENV_TASK_PASSTHROUGH=1 DEVENV_TUI=false ${PIPELINE_RUN_PREFIX:+$PIPELINE_RUN_PREFIX }"${DEVENV_BIN:?DEVENV_BIN not set}" tasks run release:snapshot:pack:git-sha'
+        run: 'pnpm run release:snapshot:pack'
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GIT_SHA: ${{ github.event.pull_request.head.sha }}
@@ -251,105 +191,36 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - # v3.24.1
-        name: Install Nix
-        uses: DeterminateSystems/determinate-nix-action@92957199488000b908fdad19f63711000965d8f3
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
+      - # v4.4.0
+        name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          extra-conf: |
-            experimental-features = nix-command flakes
-            accept-flake-config = true
-            connect-timeout = 10
-            stalled-download-timeout = 60
-            download-attempts = 3
-            extra-substituters = 
-            extra-trusted-public-keys = 
-            access-tokens = github.com=${{ github.token }}
-            extra-substituters = https://cache.nixos.org
-            extra-trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
-            ${{ runner.os == 'Linux' && 'sandbox = true' || '' }}
-            ${{ runner.os == 'Linux' && 'sandbox-fallback = false' || '' }}
-          summarize: true
-      - name: Prepare CI helper scripts
-        shell: bash
-        run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && set -euo pipefail
-          scripts_src='genie/ci-scripts'
-          scripts_dst='${{ runner.temp }}/composition-state/ci-runtime'
-          if [ ! -d "$scripts_src" ]; then
-            echo "::error::CI helper script directory is missing: $scripts_src"
-            exit 1
-          fi
-          rm -rf "$scripts_dst"
-          mkdir -p "$scripts_dst"
-          cp -R "$scripts_src/." "$scripts_dst/"
-          rm -f "$scripts_dst"/*.genie.ts
-          chmod +x "$scripts_dst"/*.sh
-      - name: Provide cachix CLI from nixpkgs
-        shell: bash
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          out=$(nix build --no-link --print-out-paths nixpkgs#cachix)
-          echo "$out/bin" >> "$GITHUB_PATH"
-      - # v17
-        name: Enable Cachix cache
-        uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866
+          node-version: '24'
+      - # v2.2.0
+        name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
-          name: livestore
-          skipPush: true
-      - name: Use pinned devenv from lock
+          bun-version: 1.4.4
+      - name: Install pnpm
         run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && DEVENV_REV=$(jq -r .nodes.devenv.locked.rev 'devenv.lock')
-          if [ -z "$DEVENV_REV" ] || [ "$DEVENV_REV" = "null" ]; then
-            printf '::error::%s missing .nodes.devenv.locked.rev\n' 'devenv.lock'
-            exit 1
-          fi
-          echo "DEVENV_REV=$DEVENV_REV" >> "$GITHUB_ENV"
-          echo "Pinned devenv rev: $DEVENV_REV"
-        shell: bash
-      - name: Isolate pnpm state
-        shell: bash
+          npm install --global --no-fund --no-audit "$(node -p "require('./package.json').packageManager")"
+          echo "PNPM_STORE_PATH=$(pnpm store path --silent)" >> "$GITHUB_ENV"
+      - # v6.1.0
+        name: Restore pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ env.PNPM_STORE_PATH }}
+          key: "pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'examples/pnpm-lock.yaml') }}"
+          restore-keys: 'pnpm-store-${{ runner.os }}-'
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Add workspace binaries to PATH
         run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && set -euo pipefail
-          mkdir -p "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" "${{ runner.temp }}/composition-state/pnpm-home" .devenv
-          member_store=.devenv/pnpm-store-pure-v1
-          if [ -L "$member_store" ]; then
-            if [ "$(readlink "$member_store")" != "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" ]; then
-              echo "::error::owned member pnpm store symlink has the wrong target: $member_store" >&2
-              exit 1
-            fi
-          elif [ -e "$member_store" ]; then
-            echo "::error::refusing non-symlink owned member pnpm store path: $member_store" >&2
-            exit 1
-          else
-            ln -s "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" "$member_store"
-          fi
-          echo "PNPM_STORE_DIR=${{ runner.temp }}/composition-state/pnpm-store-pure-v1" >> "$GITHUB_ENV"
-          echo "PNPM_CONFIG_STORE_DIR=${{ runner.temp }}/composition-state/pnpm-store-pure-v1" >> "$GITHUB_ENV"
-          echo "PNPM_HOME=${{ runner.temp }}/composition-state/pnpm-home" >> "$GITHUB_ENV"
-      - name: Resolve devenv
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'resolve devenv (devenv.lock)' 'cd "${GITHUB_WORKSPACE:-$PWD}" && '"'"'${{ runner.temp }}/composition-state/ci-runtime/resolve-devenv.sh'"'"' '"'"'devenv.lock'"'"''
-        shell: bash
+          echo "$GITHUB_WORKSPACE/scripts/bin" >> "$GITHUB_PATH"
+          echo "$GITHUB_WORKSPACE/scripts/node_modules/.bin" >> "$GITHUB_PATH"
+          echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
       - name: Run lint checks
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'devenv tasks run lint:full' 'cd "${GITHUB_WORKSPACE:-$PWD}" && if [ -n "${NIX_CONFIG:-}" ]; then NIX_CONFIG_WITH_APPEND=$(printf '"'"'%s\n%s'"'"' "$NIX_CONFIG" '"'"'restrict-eval = false'"'"'); else NIX_CONFIG_WITH_APPEND='"'"'restrict-eval = false'"'"'; fi; NIX_CONFIG="$NIX_CONFIG_WITH_APPEND" DEVENV_TASK_PASSTHROUGH=1 DEVENV_TUI=false ${PIPELINE_RUN_PREFIX:+$PIPELINE_RUN_PREFIX }"${DEVENV_BIN:?DEVENV_BIN not set}" tasks run lint:full'
-      - # v4.6.2
-        name: Upload Nix diagnostics artifact
-        if: failure() && env.NIX_STORE_DIAGNOSTICS_DIR != ''
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: 'nix-store-diagnostics-${{ github.job }}-${{ runner.os }}-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}'
-          path: ${{ env.NIX_STORE_DIAGNOSTICS_DIR }}
-          if-no-files-found: ignore
-          retention-days: 14
+        run: pnpm run lint
   changeset-check:
     runs-on:
       [
@@ -364,113 +235,42 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - # v3.24.1
-        name: Install Nix
-        uses: DeterminateSystems/determinate-nix-action@92957199488000b908fdad19f63711000965d8f3
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
+      - # v4.4.0
+        name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          extra-conf: |
-            experimental-features = nix-command flakes
-            accept-flake-config = true
-            connect-timeout = 10
-            stalled-download-timeout = 60
-            download-attempts = 3
-            extra-substituters = 
-            extra-trusted-public-keys = 
-            access-tokens = github.com=${{ github.token }}
-            extra-substituters = https://cache.nixos.org
-            extra-trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
-            ${{ runner.os == 'Linux' && 'sandbox = true' || '' }}
-            ${{ runner.os == 'Linux' && 'sandbox-fallback = false' || '' }}
-          summarize: true
-      - name: Prepare CI helper scripts
-        shell: bash
-        run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && set -euo pipefail
-          scripts_src='genie/ci-scripts'
-          scripts_dst='${{ runner.temp }}/composition-state/ci-runtime'
-          if [ ! -d "$scripts_src" ]; then
-            echo "::error::CI helper script directory is missing: $scripts_src"
-            exit 1
-          fi
-          rm -rf "$scripts_dst"
-          mkdir -p "$scripts_dst"
-          cp -R "$scripts_src/." "$scripts_dst/"
-          rm -f "$scripts_dst"/*.genie.ts
-          chmod +x "$scripts_dst"/*.sh
-      - name: Provide cachix CLI from nixpkgs
-        shell: bash
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          out=$(nix build --no-link --print-out-paths nixpkgs#cachix)
-          echo "$out/bin" >> "$GITHUB_PATH"
-      - # v17
-        name: Enable Cachix cache
-        uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866
+          node-version: '24'
+      - # v2.2.0
+        name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
-          name: livestore
-          skipPush: true
-      - name: Use pinned devenv from lock
+          bun-version: 1.4.4
+      - name: Install pnpm
         run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && DEVENV_REV=$(jq -r .nodes.devenv.locked.rev 'devenv.lock')
-          if [ -z "$DEVENV_REV" ] || [ "$DEVENV_REV" = "null" ]; then
-            printf '::error::%s missing .nodes.devenv.locked.rev\n' 'devenv.lock'
-            exit 1
-          fi
-          echo "DEVENV_REV=$DEVENV_REV" >> "$GITHUB_ENV"
-          echo "Pinned devenv rev: $DEVENV_REV"
-        shell: bash
-      - name: Isolate pnpm state
-        shell: bash
+          npm install --global --no-fund --no-audit "$(node -p "require('./package.json').packageManager")"
+          echo "PNPM_STORE_PATH=$(pnpm store path --silent)" >> "$GITHUB_ENV"
+      - # v6.1.0
+        name: Restore pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ env.PNPM_STORE_PATH }}
+          key: "pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'examples/pnpm-lock.yaml') }}"
+          restore-keys: 'pnpm-store-${{ runner.os }}-'
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Add workspace binaries to PATH
         run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && set -euo pipefail
-          mkdir -p "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" "${{ runner.temp }}/composition-state/pnpm-home" .devenv
-          member_store=.devenv/pnpm-store-pure-v1
-          if [ -L "$member_store" ]; then
-            if [ "$(readlink "$member_store")" != "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" ]; then
-              echo "::error::owned member pnpm store symlink has the wrong target: $member_store" >&2
-              exit 1
-            fi
-          elif [ -e "$member_store" ]; then
-            echo "::error::refusing non-symlink owned member pnpm store path: $member_store" >&2
-            exit 1
-          else
-            ln -s "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" "$member_store"
-          fi
-          echo "PNPM_STORE_DIR=${{ runner.temp }}/composition-state/pnpm-store-pure-v1" >> "$GITHUB_ENV"
-          echo "PNPM_CONFIG_STORE_DIR=${{ runner.temp }}/composition-state/pnpm-store-pure-v1" >> "$GITHUB_ENV"
-          echo "PNPM_HOME=${{ runner.temp }}/composition-state/pnpm-home" >> "$GITHUB_ENV"
-      - name: Resolve devenv
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'resolve devenv (devenv.lock)' 'cd "${GITHUB_WORKSPACE:-$PWD}" && '"'"'${{ runner.temp }}/composition-state/ci-runtime/resolve-devenv.sh'"'"' '"'"'devenv.lock'"'"''
-        shell: bash
+          echo "$GITHUB_WORKSPACE/scripts/bin" >> "$GITHUB_PATH"
+          echo "$GITHUB_WORKSPACE/scripts/node_modules/.bin" >> "$GITHUB_PATH"
+          echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
       - name: Fetch changeset comparison base
         run: 'git fetch origin "${{ github.base_ref }}" --depth=1'
       - name: Check release intent
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'devenv tasks run release:changeset:check-pr' 'cd "${GITHUB_WORKSPACE:-$PWD}" && if [ -n "${NIX_CONFIG:-}" ]; then NIX_CONFIG_WITH_APPEND=$(printf '"'"'%s\n%s'"'"' "$NIX_CONFIG" '"'"'restrict-eval = false'"'"'); else NIX_CONFIG_WITH_APPEND='"'"'restrict-eval = false'"'"'; fi; NIX_CONFIG="$NIX_CONFIG_WITH_APPEND" DEVENV_TASK_PASSTHROUGH=1 DEVENV_TUI=false ${PIPELINE_RUN_PREFIX:+$PIPELINE_RUN_PREFIX }"${DEVENV_BIN:?DEVENV_BIN not set}" tasks run release:changeset:check-pr'
+        run: 'pnpm run changeset:check-pr'
         env:
           CHANGESET_BASE_REF: 'origin/${{ github.base_ref }}'
       - name: Check changeset bodies
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'devenv tasks run release:changeset:check-bodies' 'cd "${GITHUB_WORKSPACE:-$PWD}" && if [ -n "${NIX_CONFIG:-}" ]; then NIX_CONFIG_WITH_APPEND=$(printf '"'"'%s\n%s'"'"' "$NIX_CONFIG" '"'"'restrict-eval = false'"'"'); else NIX_CONFIG_WITH_APPEND='"'"'restrict-eval = false'"'"'; fi; NIX_CONFIG="$NIX_CONFIG_WITH_APPEND" DEVENV_TASK_PASSTHROUGH=1 DEVENV_TUI=false ${PIPELINE_RUN_PREFIX:+$PIPELINE_RUN_PREFIX }"${DEVENV_BIN:?DEVENV_BIN not set}" tasks run release:changeset:check-bodies'
-      - # v4.6.2
-        name: Upload Nix diagnostics artifact
-        if: failure() && env.NIX_STORE_DIAGNOSTICS_DIR != ''
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: 'nix-store-diagnostics-${{ github.job }}-${{ runner.os }}-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}'
-          path: ${{ env.NIX_STORE_DIAGNOSTICS_DIR }}
-          if-no-files-found: ignore
-          retention-days: 14
+        run: 'pnpm run changeset:check-bodies'
   type-check:
     runs-on:
       [
@@ -484,105 +284,36 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - # v3.24.1
-        name: Install Nix
-        uses: DeterminateSystems/determinate-nix-action@92957199488000b908fdad19f63711000965d8f3
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
+      - # v4.4.0
+        name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          extra-conf: |
-            experimental-features = nix-command flakes
-            accept-flake-config = true
-            connect-timeout = 10
-            stalled-download-timeout = 60
-            download-attempts = 3
-            extra-substituters = 
-            extra-trusted-public-keys = 
-            access-tokens = github.com=${{ github.token }}
-            extra-substituters = https://cache.nixos.org
-            extra-trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
-            ${{ runner.os == 'Linux' && 'sandbox = true' || '' }}
-            ${{ runner.os == 'Linux' && 'sandbox-fallback = false' || '' }}
-          summarize: true
-      - name: Prepare CI helper scripts
-        shell: bash
-        run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && set -euo pipefail
-          scripts_src='genie/ci-scripts'
-          scripts_dst='${{ runner.temp }}/composition-state/ci-runtime'
-          if [ ! -d "$scripts_src" ]; then
-            echo "::error::CI helper script directory is missing: $scripts_src"
-            exit 1
-          fi
-          rm -rf "$scripts_dst"
-          mkdir -p "$scripts_dst"
-          cp -R "$scripts_src/." "$scripts_dst/"
-          rm -f "$scripts_dst"/*.genie.ts
-          chmod +x "$scripts_dst"/*.sh
-      - name: Provide cachix CLI from nixpkgs
-        shell: bash
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          out=$(nix build --no-link --print-out-paths nixpkgs#cachix)
-          echo "$out/bin" >> "$GITHUB_PATH"
-      - # v17
-        name: Enable Cachix cache
-        uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866
+          node-version: '24'
+      - # v2.2.0
+        name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
-          name: livestore
-          skipPush: true
-      - name: Use pinned devenv from lock
+          bun-version: 1.4.4
+      - name: Install pnpm
         run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && DEVENV_REV=$(jq -r .nodes.devenv.locked.rev 'devenv.lock')
-          if [ -z "$DEVENV_REV" ] || [ "$DEVENV_REV" = "null" ]; then
-            printf '::error::%s missing .nodes.devenv.locked.rev\n' 'devenv.lock'
-            exit 1
-          fi
-          echo "DEVENV_REV=$DEVENV_REV" >> "$GITHUB_ENV"
-          echo "Pinned devenv rev: $DEVENV_REV"
-        shell: bash
-      - name: Isolate pnpm state
-        shell: bash
+          npm install --global --no-fund --no-audit "$(node -p "require('./package.json').packageManager")"
+          echo "PNPM_STORE_PATH=$(pnpm store path --silent)" >> "$GITHUB_ENV"
+      - # v6.1.0
+        name: Restore pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ env.PNPM_STORE_PATH }}
+          key: "pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'examples/pnpm-lock.yaml') }}"
+          restore-keys: 'pnpm-store-${{ runner.os }}-'
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Add workspace binaries to PATH
         run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && set -euo pipefail
-          mkdir -p "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" "${{ runner.temp }}/composition-state/pnpm-home" .devenv
-          member_store=.devenv/pnpm-store-pure-v1
-          if [ -L "$member_store" ]; then
-            if [ "$(readlink "$member_store")" != "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" ]; then
-              echo "::error::owned member pnpm store symlink has the wrong target: $member_store" >&2
-              exit 1
-            fi
-          elif [ -e "$member_store" ]; then
-            echo "::error::refusing non-symlink owned member pnpm store path: $member_store" >&2
-            exit 1
-          else
-            ln -s "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" "$member_store"
-          fi
-          echo "PNPM_STORE_DIR=${{ runner.temp }}/composition-state/pnpm-store-pure-v1" >> "$GITHUB_ENV"
-          echo "PNPM_CONFIG_STORE_DIR=${{ runner.temp }}/composition-state/pnpm-store-pure-v1" >> "$GITHUB_ENV"
-          echo "PNPM_HOME=${{ runner.temp }}/composition-state/pnpm-home" >> "$GITHUB_ENV"
-      - name: Resolve devenv
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'resolve devenv (devenv.lock)' 'cd "${GITHUB_WORKSPACE:-$PWD}" && '"'"'${{ runner.temp }}/composition-state/ci-runtime/resolve-devenv.sh'"'"' '"'"'devenv.lock'"'"''
-        shell: bash
+          echo "$GITHUB_WORKSPACE/scripts/bin" >> "$GITHUB_PATH"
+          echo "$GITHUB_WORKSPACE/scripts/node_modules/.bin" >> "$GITHUB_PATH"
+          echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
       - name: Run type-check
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'devenv tasks run ts:build' 'cd "${GITHUB_WORKSPACE:-$PWD}" && if [ -n "${NIX_CONFIG:-}" ]; then NIX_CONFIG_WITH_APPEND=$(printf '"'"'%s\n%s'"'"' "$NIX_CONFIG" '"'"'restrict-eval = false'"'"'); else NIX_CONFIG_WITH_APPEND='"'"'restrict-eval = false'"'"'; fi; NIX_CONFIG="$NIX_CONFIG_WITH_APPEND" DEVENV_TASK_PASSTHROUGH=1 DEVENV_TUI=false ${PIPELINE_RUN_PREFIX:+$PIPELINE_RUN_PREFIX }"${DEVENV_BIN:?DEVENV_BIN not set}" tasks run ts:build'
-      - # v4.6.2
-        name: Upload Nix diagnostics artifact
-        if: failure() && env.NIX_STORE_DIAGNOSTICS_DIR != ''
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: 'nix-store-diagnostics-${{ github.job }}-${{ runner.os }}-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}'
-          path: ${{ env.NIX_STORE_DIAGNOSTICS_DIR }}
-          if-no-files-found: ignore
-          retention-days: 14
+        run: 'pnpm run ts:check'
   test-unit:
     runs-on:
       [
@@ -596,105 +327,36 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - # v3.24.1
-        name: Install Nix
-        uses: DeterminateSystems/determinate-nix-action@92957199488000b908fdad19f63711000965d8f3
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
+      - # v4.4.0
+        name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          extra-conf: |
-            experimental-features = nix-command flakes
-            accept-flake-config = true
-            connect-timeout = 10
-            stalled-download-timeout = 60
-            download-attempts = 3
-            extra-substituters = 
-            extra-trusted-public-keys = 
-            access-tokens = github.com=${{ github.token }}
-            extra-substituters = https://cache.nixos.org
-            extra-trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
-            ${{ runner.os == 'Linux' && 'sandbox = true' || '' }}
-            ${{ runner.os == 'Linux' && 'sandbox-fallback = false' || '' }}
-          summarize: true
-      - name: Prepare CI helper scripts
-        shell: bash
-        run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && set -euo pipefail
-          scripts_src='genie/ci-scripts'
-          scripts_dst='${{ runner.temp }}/composition-state/ci-runtime'
-          if [ ! -d "$scripts_src" ]; then
-            echo "::error::CI helper script directory is missing: $scripts_src"
-            exit 1
-          fi
-          rm -rf "$scripts_dst"
-          mkdir -p "$scripts_dst"
-          cp -R "$scripts_src/." "$scripts_dst/"
-          rm -f "$scripts_dst"/*.genie.ts
-          chmod +x "$scripts_dst"/*.sh
-      - name: Provide cachix CLI from nixpkgs
-        shell: bash
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          out=$(nix build --no-link --print-out-paths nixpkgs#cachix)
-          echo "$out/bin" >> "$GITHUB_PATH"
-      - # v17
-        name: Enable Cachix cache
-        uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866
+          node-version: '24'
+      - # v2.2.0
+        name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
-          name: livestore
-          skipPush: true
-      - name: Use pinned devenv from lock
+          bun-version: 1.4.4
+      - name: Install pnpm
         run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && DEVENV_REV=$(jq -r .nodes.devenv.locked.rev 'devenv.lock')
-          if [ -z "$DEVENV_REV" ] || [ "$DEVENV_REV" = "null" ]; then
-            printf '::error::%s missing .nodes.devenv.locked.rev\n' 'devenv.lock'
-            exit 1
-          fi
-          echo "DEVENV_REV=$DEVENV_REV" >> "$GITHUB_ENV"
-          echo "Pinned devenv rev: $DEVENV_REV"
-        shell: bash
-      - name: Isolate pnpm state
-        shell: bash
+          npm install --global --no-fund --no-audit "$(node -p "require('./package.json').packageManager")"
+          echo "PNPM_STORE_PATH=$(pnpm store path --silent)" >> "$GITHUB_ENV"
+      - # v6.1.0
+        name: Restore pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ env.PNPM_STORE_PATH }}
+          key: "pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'examples/pnpm-lock.yaml') }}"
+          restore-keys: 'pnpm-store-${{ runner.os }}-'
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Add workspace binaries to PATH
         run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && set -euo pipefail
-          mkdir -p "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" "${{ runner.temp }}/composition-state/pnpm-home" .devenv
-          member_store=.devenv/pnpm-store-pure-v1
-          if [ -L "$member_store" ]; then
-            if [ "$(readlink "$member_store")" != "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" ]; then
-              echo "::error::owned member pnpm store symlink has the wrong target: $member_store" >&2
-              exit 1
-            fi
-          elif [ -e "$member_store" ]; then
-            echo "::error::refusing non-symlink owned member pnpm store path: $member_store" >&2
-            exit 1
-          else
-            ln -s "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" "$member_store"
-          fi
-          echo "PNPM_STORE_DIR=${{ runner.temp }}/composition-state/pnpm-store-pure-v1" >> "$GITHUB_ENV"
-          echo "PNPM_CONFIG_STORE_DIR=${{ runner.temp }}/composition-state/pnpm-store-pure-v1" >> "$GITHUB_ENV"
-          echo "PNPM_HOME=${{ runner.temp }}/composition-state/pnpm-home" >> "$GITHUB_ENV"
-      - name: Resolve devenv
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'resolve devenv (devenv.lock)' 'cd "${GITHUB_WORKSPACE:-$PWD}" && '"'"'${{ runner.temp }}/composition-state/ci-runtime/resolve-devenv.sh'"'"' '"'"'devenv.lock'"'"''
-        shell: bash
+          echo "$GITHUB_WORKSPACE/scripts/bin" >> "$GITHUB_PATH"
+          echo "$GITHUB_WORKSPACE/scripts/node_modules/.bin" >> "$GITHUB_PATH"
+          echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
       - name: Run unit tests
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'devenv tasks run test:unit' 'cd "${GITHUB_WORKSPACE:-$PWD}" && if [ -n "${NIX_CONFIG:-}" ]; then NIX_CONFIG_WITH_APPEND=$(printf '"'"'%s\n%s'"'"' "$NIX_CONFIG" '"'"'restrict-eval = false'"'"'); else NIX_CONFIG_WITH_APPEND='"'"'restrict-eval = false'"'"'; fi; NIX_CONFIG="$NIX_CONFIG_WITH_APPEND" DEVENV_TASK_PASSTHROUGH=1 DEVENV_TUI=false ${PIPELINE_RUN_PREFIX:+$PIPELINE_RUN_PREFIX }"${DEVENV_BIN:?DEVENV_BIN not set}" tasks run test:unit'
-      - # v4.6.2
-        name: Upload Nix diagnostics artifact
-        if: failure() && env.NIX_STORE_DIAGNOSTICS_DIR != ''
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: 'nix-store-diagnostics-${{ github.job }}-${{ runner.os }}-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}'
-          path: ${{ env.NIX_STORE_DIAGNOSTICS_DIR }}
-          if-no-files-found: ignore
-          retention-days: 14
+        run: 'pnpm run test:unit'
   test-integration-sync-provider:
     strategy:
       matrix:
@@ -718,92 +380,34 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - # v3.24.1
-        name: Install Nix
-        uses: DeterminateSystems/determinate-nix-action@92957199488000b908fdad19f63711000965d8f3
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
+      - # v4.4.0
+        name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          extra-conf: |
-            experimental-features = nix-command flakes
-            accept-flake-config = true
-            connect-timeout = 10
-            stalled-download-timeout = 60
-            download-attempts = 3
-            extra-substituters = 
-            extra-trusted-public-keys = 
-            access-tokens = github.com=${{ github.token }}
-            extra-substituters = https://cache.nixos.org
-            extra-trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
-            ${{ runner.os == 'Linux' && 'sandbox = true' || '' }}
-            ${{ runner.os == 'Linux' && 'sandbox-fallback = false' || '' }}
-          summarize: true
-      - name: Prepare CI helper scripts
-        shell: bash
-        run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && set -euo pipefail
-          scripts_src='genie/ci-scripts'
-          scripts_dst='${{ runner.temp }}/composition-state/ci-runtime'
-          if [ ! -d "$scripts_src" ]; then
-            echo "::error::CI helper script directory is missing: $scripts_src"
-            exit 1
-          fi
-          rm -rf "$scripts_dst"
-          mkdir -p "$scripts_dst"
-          cp -R "$scripts_src/." "$scripts_dst/"
-          rm -f "$scripts_dst"/*.genie.ts
-          chmod +x "$scripts_dst"/*.sh
-      - name: Provide cachix CLI from nixpkgs
-        shell: bash
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          out=$(nix build --no-link --print-out-paths nixpkgs#cachix)
-          echo "$out/bin" >> "$GITHUB_PATH"
-      - # v17
-        name: Enable Cachix cache
-        uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866
+          node-version: '24'
+      - # v2.2.0
+        name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
-          name: livestore
-          skipPush: true
-      - name: Use pinned devenv from lock
+          bun-version: 1.4.4
+      - name: Install pnpm
         run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && DEVENV_REV=$(jq -r .nodes.devenv.locked.rev 'devenv.lock')
-          if [ -z "$DEVENV_REV" ] || [ "$DEVENV_REV" = "null" ]; then
-            printf '::error::%s missing .nodes.devenv.locked.rev\n' 'devenv.lock'
-            exit 1
-          fi
-          echo "DEVENV_REV=$DEVENV_REV" >> "$GITHUB_ENV"
-          echo "Pinned devenv rev: $DEVENV_REV"
-        shell: bash
-      - name: Isolate pnpm state
-        shell: bash
+          npm install --global --no-fund --no-audit "$(node -p "require('./package.json').packageManager")"
+          echo "PNPM_STORE_PATH=$(pnpm store path --silent)" >> "$GITHUB_ENV"
+      - # v6.1.0
+        name: Restore pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ env.PNPM_STORE_PATH }}
+          key: "pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'examples/pnpm-lock.yaml') }}"
+          restore-keys: 'pnpm-store-${{ runner.os }}-'
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Add workspace binaries to PATH
         run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && set -euo pipefail
-          mkdir -p "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" "${{ runner.temp }}/composition-state/pnpm-home" .devenv
-          member_store=.devenv/pnpm-store-pure-v1
-          if [ -L "$member_store" ]; then
-            if [ "$(readlink "$member_store")" != "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" ]; then
-              echo "::error::owned member pnpm store symlink has the wrong target: $member_store" >&2
-              exit 1
-            fi
-          elif [ -e "$member_store" ]; then
-            echo "::error::refusing non-symlink owned member pnpm store path: $member_store" >&2
-            exit 1
-          else
-            ln -s "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" "$member_store"
-          fi
-          echo "PNPM_STORE_DIR=${{ runner.temp }}/composition-state/pnpm-store-pure-v1" >> "$GITHUB_ENV"
-          echo "PNPM_CONFIG_STORE_DIR=${{ runner.temp }}/composition-state/pnpm-store-pure-v1" >> "$GITHUB_ENV"
-          echo "PNPM_HOME=${{ runner.temp }}/composition-state/pnpm-home" >> "$GITHUB_ENV"
-      - name: Resolve devenv
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'resolve devenv (devenv.lock)' 'cd "${GITHUB_WORKSPACE:-$PWD}" && '"'"'${{ runner.temp }}/composition-state/ci-runtime/resolve-devenv.sh'"'"' '"'"'devenv.lock'"'"''
-        shell: bash
+          echo "$GITHUB_WORKSPACE/scripts/bin" >> "$GITHUB_PATH"
+          echo "$GITHUB_WORKSPACE/scripts/node_modules/.bin" >> "$GITHUB_PATH"
+          echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
       - name: Set OTEL_EXPORTER_OTLP_HEADERS environment variable
         env:
           GRAFANA_CLOUD_OTLP_INSTANCE_ID: '1227256'
@@ -815,21 +419,9 @@ jobs:
           # Disable in Vite (otherwise CORS issues)
           echo "VITE_OTEL_EXPORTER_OTLP_ENDPOINT=" >> $GITHUB_ENV
       - name: 'Run sync-provider tests for ${{ matrix.provider }}'
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'devenv tasks run test:integration:sync-provider:matrix' 'cd "${GITHUB_WORKSPACE:-$PWD}" && if [ -n "${NIX_CONFIG:-}" ]; then NIX_CONFIG_WITH_APPEND=$(printf '"'"'%s\n%s'"'"' "$NIX_CONFIG" '"'"'restrict-eval = false'"'"'); else NIX_CONFIG_WITH_APPEND='"'"'restrict-eval = false'"'"'; fi; NIX_CONFIG="$NIX_CONFIG_WITH_APPEND" DEVENV_TASK_PASSTHROUGH=1 DEVENV_TUI=false ${PIPELINE_RUN_PREFIX:+$PIPELINE_RUN_PREFIX }"${DEVENV_BIN:?DEVENV_BIN not set}" tasks run test:integration:sync-provider:matrix'
+        run: 'pnpm run test:sync-provider ${{ matrix.provider }}'
         env:
           OTEL_STATE_DIR: ''
-          TEST_SYNC_PROVIDER: ${{ matrix.provider }}
-      - # v4.6.2
-        name: Upload Nix diagnostics artifact
-        if: failure() && env.NIX_STORE_DIAGNOSTICS_DIR != ''
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: 'nix-store-diagnostics-${{ github.job }}-${{ runner.os }}-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}'
-          path: ${{ env.NIX_STORE_DIAGNOSTICS_DIR }}
-          if-no-files-found: ignore
-          retention-days: 14
   test-integration-playwright:
     strategy:
       matrix:
@@ -846,92 +438,42 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - # v3.24.1
-        name: Install Nix
-        uses: DeterminateSystems/determinate-nix-action@92957199488000b908fdad19f63711000965d8f3
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
+      - # v4.4.0
+        name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          extra-conf: |
-            experimental-features = nix-command flakes
-            accept-flake-config = true
-            connect-timeout = 10
-            stalled-download-timeout = 60
-            download-attempts = 3
-            extra-substituters = 
-            extra-trusted-public-keys = 
-            access-tokens = github.com=${{ github.token }}
-            extra-substituters = https://cache.nixos.org
-            extra-trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
-            ${{ runner.os == 'Linux' && 'sandbox = true' || '' }}
-            ${{ runner.os == 'Linux' && 'sandbox-fallback = false' || '' }}
-          summarize: true
-      - name: Prepare CI helper scripts
-        shell: bash
-        run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && set -euo pipefail
-          scripts_src='genie/ci-scripts'
-          scripts_dst='${{ runner.temp }}/composition-state/ci-runtime'
-          if [ ! -d "$scripts_src" ]; then
-            echo "::error::CI helper script directory is missing: $scripts_src"
-            exit 1
-          fi
-          rm -rf "$scripts_dst"
-          mkdir -p "$scripts_dst"
-          cp -R "$scripts_src/." "$scripts_dst/"
-          rm -f "$scripts_dst"/*.genie.ts
-          chmod +x "$scripts_dst"/*.sh
-      - name: Provide cachix CLI from nixpkgs
-        shell: bash
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          out=$(nix build --no-link --print-out-paths nixpkgs#cachix)
-          echo "$out/bin" >> "$GITHUB_PATH"
-      - # v17
-        name: Enable Cachix cache
-        uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866
+          node-version: '24'
+      - # v2.2.0
+        name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
-          name: livestore
-          skipPush: true
-      - name: Use pinned devenv from lock
+          bun-version: 1.4.4
+      - name: Install pnpm
         run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && DEVENV_REV=$(jq -r .nodes.devenv.locked.rev 'devenv.lock')
-          if [ -z "$DEVENV_REV" ] || [ "$DEVENV_REV" = "null" ]; then
-            printf '::error::%s missing .nodes.devenv.locked.rev\n' 'devenv.lock'
-            exit 1
-          fi
-          echo "DEVENV_REV=$DEVENV_REV" >> "$GITHUB_ENV"
-          echo "Pinned devenv rev: $DEVENV_REV"
-        shell: bash
-      - name: Isolate pnpm state
-        shell: bash
+          npm install --global --no-fund --no-audit "$(node -p "require('./package.json').packageManager")"
+          echo "PNPM_STORE_PATH=$(pnpm store path --silent)" >> "$GITHUB_ENV"
+      - # v6.1.0
+        name: Restore pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ env.PNPM_STORE_PATH }}
+          key: "pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'examples/pnpm-lock.yaml') }}"
+          restore-keys: 'pnpm-store-${{ runner.os }}-'
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Add workspace binaries to PATH
         run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && set -euo pipefail
-          mkdir -p "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" "${{ runner.temp }}/composition-state/pnpm-home" .devenv
-          member_store=.devenv/pnpm-store-pure-v1
-          if [ -L "$member_store" ]; then
-            if [ "$(readlink "$member_store")" != "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" ]; then
-              echo "::error::owned member pnpm store symlink has the wrong target: $member_store" >&2
-              exit 1
-            fi
-          elif [ -e "$member_store" ]; then
-            echo "::error::refusing non-symlink owned member pnpm store path: $member_store" >&2
-            exit 1
-          else
-            ln -s "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" "$member_store"
-          fi
-          echo "PNPM_STORE_DIR=${{ runner.temp }}/composition-state/pnpm-store-pure-v1" >> "$GITHUB_ENV"
-          echo "PNPM_CONFIG_STORE_DIR=${{ runner.temp }}/composition-state/pnpm-store-pure-v1" >> "$GITHUB_ENV"
-          echo "PNPM_HOME=${{ runner.temp }}/composition-state/pnpm-home" >> "$GITHUB_ENV"
-      - name: Resolve devenv
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'resolve devenv (devenv.lock)' 'cd "${GITHUB_WORKSPACE:-$PWD}" && '"'"'${{ runner.temp }}/composition-state/ci-runtime/resolve-devenv.sh'"'"' '"'"'devenv.lock'"'"''
-        shell: bash
+          echo "$GITHUB_WORKSPACE/scripts/bin" >> "$GITHUB_PATH"
+          echo "$GITHUB_WORKSPACE/scripts/node_modules/.bin" >> "$GITHUB_PATH"
+          echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
+      - # v6.1.0
+        name: Restore Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.cache/ms-playwright
+          key: 'playwright-${{ runner.os }}-1.64.1'
+      - name: Install Playwright Chromium
+        run: pnpm --dir docs exec playwright install --with-deps chromium
       - name: Set OTEL_EXPORTER_OTLP_HEADERS environment variable
         env:
           GRAFANA_CLOUD_OTLP_INSTANCE_ID: '1227256'
@@ -943,11 +485,7 @@ jobs:
           # Disable in Vite (otherwise CORS issues)
           echo "VITE_OTEL_EXPORTER_OTLP_ENDPOINT=" >> $GITHUB_ENV
       - name: Run integration tests
-        env:
-          PLAYWRIGHT_SUITE: ${{ matrix.suite }}
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'devenv tasks run test:integration:playwright:suite' 'cd "${GITHUB_WORKSPACE:-$PWD}" && if [ -n "${NIX_CONFIG:-}" ]; then NIX_CONFIG_WITH_APPEND=$(printf '"'"'%s\n%s'"'"' "$NIX_CONFIG" '"'"'restrict-eval = false'"'"'); else NIX_CONFIG_WITH_APPEND='"'"'restrict-eval = false'"'"'; fi; NIX_CONFIG="$NIX_CONFIG_WITH_APPEND" DEVENV_TASK_PASSTHROUGH=1 DEVENV_TUI=false ${PIPELINE_RUN_PREFIX:+$PIPELINE_RUN_PREFIX }"${DEVENV_BIN:?DEVENV_BIN not set}" tasks run test:integration:playwright:suite'
+        run: 'pnpm run test:playwright ${{ matrix.suite }}'
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
@@ -958,19 +496,7 @@ jobs:
         if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         env:
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-          PLAYWRIGHT_SUITE: ${{ matrix.suite }}
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'devenv tasks run test:integration:playwright:upload-trace' 'cd "${GITHUB_WORKSPACE:-$PWD}" && if [ -n "${NIX_CONFIG:-}" ]; then NIX_CONFIG_WITH_APPEND=$(printf '"'"'%s\n%s'"'"' "$NIX_CONFIG" '"'"'restrict-eval = false'"'"'); else NIX_CONFIG_WITH_APPEND='"'"'restrict-eval = false'"'"'; fi; NIX_CONFIG="$NIX_CONFIG_WITH_APPEND" DEVENV_TASK_PASSTHROUGH=1 DEVENV_TUI=false ${PIPELINE_RUN_PREFIX:+$PIPELINE_RUN_PREFIX }"${DEVENV_BIN:?DEVENV_BIN not set}" tasks run test:integration:playwright:upload-trace'
-      - # v4.6.2
-        name: Upload Nix diagnostics artifact
-        if: failure() && env.NIX_STORE_DIAGNOSTICS_DIR != ''
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: 'nix-store-diagnostics-${{ github.job }}-${{ runner.os }}-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}'
-          path: ${{ env.NIX_STORE_DIAGNOSTICS_DIR }}
-          if-no-files-found: ignore
-          retention-days: 14
+        run: 'pnpm run test:playwright:upload-trace ${{ matrix.suite }}'
   perf-test:
     runs-on:
       [
@@ -984,92 +510,42 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - # v3.24.1
-        name: Install Nix
-        uses: DeterminateSystems/determinate-nix-action@92957199488000b908fdad19f63711000965d8f3
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
+      - # v4.4.0
+        name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          extra-conf: |
-            experimental-features = nix-command flakes
-            accept-flake-config = true
-            connect-timeout = 10
-            stalled-download-timeout = 60
-            download-attempts = 3
-            extra-substituters = 
-            extra-trusted-public-keys = 
-            access-tokens = github.com=${{ github.token }}
-            extra-substituters = https://cache.nixos.org
-            extra-trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
-            ${{ runner.os == 'Linux' && 'sandbox = true' || '' }}
-            ${{ runner.os == 'Linux' && 'sandbox-fallback = false' || '' }}
-          summarize: true
-      - name: Prepare CI helper scripts
-        shell: bash
-        run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && set -euo pipefail
-          scripts_src='genie/ci-scripts'
-          scripts_dst='${{ runner.temp }}/composition-state/ci-runtime'
-          if [ ! -d "$scripts_src" ]; then
-            echo "::error::CI helper script directory is missing: $scripts_src"
-            exit 1
-          fi
-          rm -rf "$scripts_dst"
-          mkdir -p "$scripts_dst"
-          cp -R "$scripts_src/." "$scripts_dst/"
-          rm -f "$scripts_dst"/*.genie.ts
-          chmod +x "$scripts_dst"/*.sh
-      - name: Provide cachix CLI from nixpkgs
-        shell: bash
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          out=$(nix build --no-link --print-out-paths nixpkgs#cachix)
-          echo "$out/bin" >> "$GITHUB_PATH"
-      - # v17
-        name: Enable Cachix cache
-        uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866
+          node-version: '24'
+      - # v2.2.0
+        name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
-          name: livestore
-          skipPush: true
-      - name: Use pinned devenv from lock
+          bun-version: 1.4.4
+      - name: Install pnpm
         run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && DEVENV_REV=$(jq -r .nodes.devenv.locked.rev 'devenv.lock')
-          if [ -z "$DEVENV_REV" ] || [ "$DEVENV_REV" = "null" ]; then
-            printf '::error::%s missing .nodes.devenv.locked.rev\n' 'devenv.lock'
-            exit 1
-          fi
-          echo "DEVENV_REV=$DEVENV_REV" >> "$GITHUB_ENV"
-          echo "Pinned devenv rev: $DEVENV_REV"
-        shell: bash
-      - name: Isolate pnpm state
-        shell: bash
+          npm install --global --no-fund --no-audit "$(node -p "require('./package.json').packageManager")"
+          echo "PNPM_STORE_PATH=$(pnpm store path --silent)" >> "$GITHUB_ENV"
+      - # v6.1.0
+        name: Restore pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ env.PNPM_STORE_PATH }}
+          key: "pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'examples/pnpm-lock.yaml') }}"
+          restore-keys: 'pnpm-store-${{ runner.os }}-'
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Add workspace binaries to PATH
         run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && set -euo pipefail
-          mkdir -p "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" "${{ runner.temp }}/composition-state/pnpm-home" .devenv
-          member_store=.devenv/pnpm-store-pure-v1
-          if [ -L "$member_store" ]; then
-            if [ "$(readlink "$member_store")" != "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" ]; then
-              echo "::error::owned member pnpm store symlink has the wrong target: $member_store" >&2
-              exit 1
-            fi
-          elif [ -e "$member_store" ]; then
-            echo "::error::refusing non-symlink owned member pnpm store path: $member_store" >&2
-            exit 1
-          else
-            ln -s "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" "$member_store"
-          fi
-          echo "PNPM_STORE_DIR=${{ runner.temp }}/composition-state/pnpm-store-pure-v1" >> "$GITHUB_ENV"
-          echo "PNPM_CONFIG_STORE_DIR=${{ runner.temp }}/composition-state/pnpm-store-pure-v1" >> "$GITHUB_ENV"
-          echo "PNPM_HOME=${{ runner.temp }}/composition-state/pnpm-home" >> "$GITHUB_ENV"
-      - name: Resolve devenv
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'resolve devenv (devenv.lock)' 'cd "${GITHUB_WORKSPACE:-$PWD}" && '"'"'${{ runner.temp }}/composition-state/ci-runtime/resolve-devenv.sh'"'"' '"'"'devenv.lock'"'"''
-        shell: bash
+          echo "$GITHUB_WORKSPACE/scripts/bin" >> "$GITHUB_PATH"
+          echo "$GITHUB_WORKSPACE/scripts/node_modules/.bin" >> "$GITHUB_PATH"
+          echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
+      - # v6.1.0
+        name: Restore Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.cache/ms-playwright
+          key: 'playwright-${{ runner.os }}-1.64.1'
+      - name: Install Playwright Chromium
+        run: pnpm --dir docs exec playwright install --with-deps chromium
       - name: Set OTEL_EXPORTER_OTLP_HEADERS environment variable
         env:
           GRAFANA_CLOUD_OTLP_INSTANCE_ID: '1227256'
@@ -1081,22 +557,11 @@ jobs:
           # Disable in Vite (otherwise CORS issues)
           echo "VITE_OTEL_EXPORTER_OTLP_ENDPOINT=" >> $GITHUB_ENV
       - name: Run performance tests
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'devenv tasks run test:perf' 'cd "${GITHUB_WORKSPACE:-$PWD}" && if [ -n "${NIX_CONFIG:-}" ]; then NIX_CONFIG_WITH_APPEND=$(printf '"'"'%s\n%s'"'"' "$NIX_CONFIG" '"'"'restrict-eval = false'"'"'); else NIX_CONFIG_WITH_APPEND='"'"'restrict-eval = false'"'"'; fi; NIX_CONFIG="$NIX_CONFIG_WITH_APPEND" DEVENV_TASK_PASSTHROUGH=1 DEVENV_TUI=false ${PIPELINE_RUN_PREFIX:+$PIPELINE_RUN_PREFIX }"${DEVENV_BIN:?DEVENV_BIN not set}" tasks run test:perf'
+        run: 'pnpm run test:perf'
         env:
           COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           GRAFANA_ENDPOINT: 'https://livestore.grafana.net'
           OTEL_EXPORTER_OTLP_ENDPOINT: 'https://otlp-gateway-prod-us-east-2.grafana.net/otlp'
-      - # v4.6.2
-        name: Upload Nix diagnostics artifact
-        if: failure() && env.NIX_STORE_DIAGNOSTICS_DIR != ''
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: 'nix-store-diagnostics-${{ github.job }}-${{ runner.os }}-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}'
-          path: ${{ env.NIX_STORE_DIAGNOSTICS_DIR }}
-          if-no-files-found: ignore
-          retention-days: 14
   wa-sqlite-test:
     runs-on:
       [
@@ -1110,6 +575,34 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+      - # v4.4.0
+        name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - # v2.2.0
+        name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.4
+      - name: Install pnpm
+        run: |
+          npm install --global --no-fund --no-audit "$(node -p "require('./package.json').packageManager")"
+          echo "PNPM_STORE_PATH=$(pnpm store path --silent)" >> "$GITHUB_ENV"
+      - # v6.1.0
+        name: Restore pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ env.PNPM_STORE_PATH }}
+          key: "pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'examples/pnpm-lock.yaml') }}"
+          restore-keys: 'pnpm-store-${{ runner.os }}-'
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Add workspace binaries to PATH
+        run: |
+          echo "$GITHUB_WORKSPACE/scripts/bin" >> "$GITHUB_PATH"
+          echo "$GITHUB_WORKSPACE/scripts/node_modules/.bin" >> "$GITHUB_PATH"
+          echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
       - # v3.24.1
         name: Install Nix
         uses: DeterminateSystems/determinate-nix-action@92957199488000b908fdad19f63711000965d8f3
@@ -1130,21 +623,6 @@ jobs:
             ${{ runner.os == 'Linux' && 'sandbox = true' || '' }}
             ${{ runner.os == 'Linux' && 'sandbox-fallback = false' || '' }}
           summarize: true
-      - name: Prepare CI helper scripts
-        shell: bash
-        run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && set -euo pipefail
-          scripts_src='genie/ci-scripts'
-          scripts_dst='${{ runner.temp }}/composition-state/ci-runtime'
-          if [ ! -d "$scripts_src" ]; then
-            echo "::error::CI helper script directory is missing: $scripts_src"
-            exit 1
-          fi
-          rm -rf "$scripts_dst"
-          mkdir -p "$scripts_dst"
-          cp -R "$scripts_src/." "$scripts_dst/"
-          rm -f "$scripts_dst"/*.genie.ts
-          chmod +x "$scripts_dst"/*.sh
       - name: Provide cachix CLI from nixpkgs
         shell: bash
         env:
@@ -1159,43 +637,14 @@ jobs:
         with:
           name: livestore
           skipPush: true
-      - name: Use pinned devenv from lock
-        run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && DEVENV_REV=$(jq -r .nodes.devenv.locked.rev 'devenv.lock')
-          if [ -z "$DEVENV_REV" ] || [ "$DEVENV_REV" = "null" ]; then
-            printf '::error::%s missing .nodes.devenv.locked.rev\n' 'devenv.lock'
-            exit 1
-          fi
-          echo "DEVENV_REV=$DEVENV_REV" >> "$GITHUB_ENV"
-          echo "Pinned devenv rev: $DEVENV_REV"
-        shell: bash
-      - name: Isolate pnpm state
-        shell: bash
-        run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && set -euo pipefail
-          mkdir -p "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" "${{ runner.temp }}/composition-state/pnpm-home" .devenv
-          member_store=.devenv/pnpm-store-pure-v1
-          if [ -L "$member_store" ]; then
-            if [ "$(readlink "$member_store")" != "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" ]; then
-              echo "::error::owned member pnpm store symlink has the wrong target: $member_store" >&2
-              exit 1
-            fi
-          elif [ -e "$member_store" ]; then
-            echo "::error::refusing non-symlink owned member pnpm store path: $member_store" >&2
-            exit 1
-          else
-            ln -s "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" "$member_store"
-          fi
-          echo "PNPM_STORE_DIR=${{ runner.temp }}/composition-state/pnpm-store-pure-v1" >> "$GITHUB_ENV"
-          echo "PNPM_CONFIG_STORE_DIR=${{ runner.temp }}/composition-state/pnpm-store-pure-v1" >> "$GITHUB_ENV"
-          echo "PNPM_HOME=${{ runner.temp }}/composition-state/pnpm-home" >> "$GITHUB_ENV"
-      - name: Resolve devenv
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'resolve devenv (devenv.lock)' 'cd "${GITHUB_WORKSPACE:-$PWD}" && '"'"'${{ runner.temp }}/composition-state/ci-runtime/resolve-devenv.sh'"'"' '"'"'devenv.lock'"'"''
-        shell: bash
+      - # v6.1.0
+        name: Restore Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.cache/ms-playwright
+          key: 'playwright-${{ runner.os }}-1.64.1'
+      - name: Install Playwright Chromium
+        run: pnpm --dir docs exec playwright install --with-deps chromium
       - name: Set OTEL_EXPORTER_OTLP_HEADERS environment variable
         env:
           GRAFANA_CLOUD_OTLP_INSTANCE_ID: '1227256'
@@ -1207,26 +656,13 @@ jobs:
           # Disable in Vite (otherwise CORS issues)
           echo "VITE_OTEL_EXPORTER_OTLP_ENDPOINT=" >> $GITHUB_ENV
       - name: Build wa-sqlite
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'devenv tasks run test:integration:wa-sqlite:build' 'cd "${GITHUB_WORKSPACE:-$PWD}" && if [ -n "${NIX_CONFIG:-}" ]; then NIX_CONFIG_WITH_APPEND=$(printf '"'"'%s\n%s'"'"' "$NIX_CONFIG" '"'"'restrict-eval = false'"'"'); else NIX_CONFIG_WITH_APPEND='"'"'restrict-eval = false'"'"'; fi; NIX_CONFIG="$NIX_CONFIG_WITH_APPEND" DEVENV_TASK_PASSTHROUGH=1 DEVENV_TUI=false ${PIPELINE_RUN_PREFIX:+$PIPELINE_RUN_PREFIX }"${DEVENV_BIN:?DEVENV_BIN not set}" tasks run test:integration:wa-sqlite:build'
+        run: 'pnpm run wa-sqlite:build'
       - name: Run wa-sqlite tests
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'devenv tasks run test:integration:wa-sqlite' 'cd "${GITHUB_WORKSPACE:-$PWD}" && if [ -n "${NIX_CONFIG:-}" ]; then NIX_CONFIG_WITH_APPEND=$(printf '"'"'%s\n%s'"'"' "$NIX_CONFIG" '"'"'restrict-eval = false'"'"'); else NIX_CONFIG_WITH_APPEND='"'"'restrict-eval = false'"'"'; fi; NIX_CONFIG="$NIX_CONFIG_WITH_APPEND" DEVENV_TASK_PASSTHROUGH=1 DEVENV_TUI=false ${PIPELINE_RUN_PREFIX:+$PIPELINE_RUN_PREFIX }"${DEVENV_BIN:?DEVENV_BIN not set}" tasks run test:integration:wa-sqlite'
+        run: 'pnpm run test:integration wa-sqlite'
         env:
           COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           GRAFANA_ENDPOINT: 'https://livestore.grafana.net'
           OTEL_EXPORTER_OTLP_ENDPOINT: 'https://otlp-gateway-prod-us-east-2.grafana.net/otlp'
-      - # v4.6.2
-        name: Upload Nix diagnostics artifact
-        if: failure() && env.NIX_STORE_DIAGNOSTICS_DIR != ''
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: 'nix-store-diagnostics-${{ github.job }}-${{ runner.os }}-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}'
-          path: ${{ env.NIX_STORE_DIAGNOSTICS_DIR }}
-          if-no-files-found: ignore
-          retention-days: 14
   build-and-deploy-examples-src:
     runs-on:
       [
@@ -1240,105 +676,49 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - # v3.24.1
-        name: Install Nix
-        uses: DeterminateSystems/determinate-nix-action@92957199488000b908fdad19f63711000965d8f3
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
+      - # v4.4.0
+        name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          extra-conf: |
-            experimental-features = nix-command flakes
-            accept-flake-config = true
-            connect-timeout = 10
-            stalled-download-timeout = 60
-            download-attempts = 3
-            extra-substituters = 
-            extra-trusted-public-keys = 
-            access-tokens = github.com=${{ github.token }}
-            extra-substituters = https://cache.nixos.org
-            extra-trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
-            ${{ runner.os == 'Linux' && 'sandbox = true' || '' }}
-            ${{ runner.os == 'Linux' && 'sandbox-fallback = false' || '' }}
-          summarize: true
-      - name: Prepare CI helper scripts
-        shell: bash
-        run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && set -euo pipefail
-          scripts_src='genie/ci-scripts'
-          scripts_dst='${{ runner.temp }}/composition-state/ci-runtime'
-          if [ ! -d "$scripts_src" ]; then
-            echo "::error::CI helper script directory is missing: $scripts_src"
-            exit 1
-          fi
-          rm -rf "$scripts_dst"
-          mkdir -p "$scripts_dst"
-          cp -R "$scripts_src/." "$scripts_dst/"
-          rm -f "$scripts_dst"/*.genie.ts
-          chmod +x "$scripts_dst"/*.sh
-      - name: Provide cachix CLI from nixpkgs
-        shell: bash
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          out=$(nix build --no-link --print-out-paths nixpkgs#cachix)
-          echo "$out/bin" >> "$GITHUB_PATH"
-      - # v17
-        name: Enable Cachix cache
-        uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866
+          node-version: '24'
+      - # v2.2.0
+        name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
-          name: livestore
-          skipPush: true
-      - name: Use pinned devenv from lock
+          bun-version: 1.4.4
+      - name: Install pnpm
         run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && DEVENV_REV=$(jq -r .nodes.devenv.locked.rev 'devenv.lock')
-          if [ -z "$DEVENV_REV" ] || [ "$DEVENV_REV" = "null" ]; then
-            printf '::error::%s missing .nodes.devenv.locked.rev\n' 'devenv.lock'
-            exit 1
-          fi
-          echo "DEVENV_REV=$DEVENV_REV" >> "$GITHUB_ENV"
-          echo "Pinned devenv rev: $DEVENV_REV"
-        shell: bash
-      - name: Isolate pnpm state
-        shell: bash
+          npm install --global --no-fund --no-audit "$(node -p "require('./package.json').packageManager")"
+          echo "PNPM_STORE_PATH=$(pnpm store path --silent)" >> "$GITHUB_ENV"
+      - # v6.1.0
+        name: Restore pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ env.PNPM_STORE_PATH }}
+          key: "pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'examples/pnpm-lock.yaml') }}"
+          restore-keys: 'pnpm-store-${{ runner.os }}-'
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Add workspace binaries to PATH
         run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && set -euo pipefail
-          mkdir -p "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" "${{ runner.temp }}/composition-state/pnpm-home" .devenv
-          member_store=.devenv/pnpm-store-pure-v1
-          if [ -L "$member_store" ]; then
-            if [ "$(readlink "$member_store")" != "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" ]; then
-              echo "::error::owned member pnpm store symlink has the wrong target: $member_store" >&2
-              exit 1
-            fi
-          elif [ -e "$member_store" ]; then
-            echo "::error::refusing non-symlink owned member pnpm store path: $member_store" >&2
-            exit 1
-          else
-            ln -s "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" "$member_store"
-          fi
-          echo "PNPM_STORE_DIR=${{ runner.temp }}/composition-state/pnpm-store-pure-v1" >> "$GITHUB_ENV"
-          echo "PNPM_CONFIG_STORE_DIR=${{ runner.temp }}/composition-state/pnpm-store-pure-v1" >> "$GITHUB_ENV"
-          echo "PNPM_HOME=${{ runner.temp }}/composition-state/pnpm-home" >> "$GITHUB_ENV"
-      - name: Resolve devenv
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'resolve devenv (devenv.lock)' 'cd "${GITHUB_WORKSPACE:-$PWD}" && '"'"'${{ runner.temp }}/composition-state/ci-runtime/resolve-devenv.sh'"'"' '"'"'devenv.lock'"'"''
-        shell: bash
+          echo "$GITHUB_WORKSPACE/scripts/bin" >> "$GITHUB_PATH"
+          echo "$GITHUB_WORKSPACE/scripts/node_modules/.bin" >> "$GITHUB_PATH"
+          echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
+      - # v6.1.0
+        name: Restore Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.cache/ms-playwright
+          key: 'playwright-${{ runner.os }}-1.64.1'
+      - name: Install Playwright Chromium
+        run: pnpm --dir docs exec playwright install --with-deps chromium
       - name: Install examples dependencies
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'devenv tasks run examples:install' 'cd "${GITHUB_WORKSPACE:-$PWD}" && if [ -n "${NIX_CONFIG:-}" ]; then NIX_CONFIG_WITH_APPEND=$(printf '"'"'%s\n%s'"'"' "$NIX_CONFIG" '"'"'restrict-eval = false'"'"'); else NIX_CONFIG_WITH_APPEND='"'"'restrict-eval = false'"'"'; fi; NIX_CONFIG="$NIX_CONFIG_WITH_APPEND" DEVENV_TASK_PASSTHROUGH=1 DEVENV_TUI=false ${PIPELINE_RUN_PREFIX:+$PIPELINE_RUN_PREFIX }"${DEVENV_BIN:?DEVENV_BIN not set}" tasks run examples:install'
+        run: 'pnpm run examples:install'
       - name: Build examples
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'devenv tasks run examples:build:src' 'cd "${GITHUB_WORKSPACE:-$PWD}" && if [ -n "${NIX_CONFIG:-}" ]; then NIX_CONFIG_WITH_APPEND=$(printf '"'"'%s\n%s'"'"' "$NIX_CONFIG" '"'"'restrict-eval = false'"'"'); else NIX_CONFIG_WITH_APPEND='"'"'restrict-eval = false'"'"'; fi; NIX_CONFIG="$NIX_CONFIG_WITH_APPEND" DEVENV_TASK_PASSTHROUGH=1 DEVENV_TUI=false ${PIPELINE_RUN_PREFIX:+$PIPELINE_RUN_PREFIX }"${DEVENV_BIN:?DEVENV_BIN not set}" tasks run examples:build:src'
+        run: 'pnpm run examples:build'
       - id: test-examples
         name: Test examples
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'devenv tasks run examples:test' 'cd "${GITHUB_WORKSPACE:-$PWD}" && if [ -n "${NIX_CONFIG:-}" ]; then NIX_CONFIG_WITH_APPEND=$(printf '"'"'%s\n%s'"'"' "$NIX_CONFIG" '"'"'restrict-eval = false'"'"'); else NIX_CONFIG_WITH_APPEND='"'"'restrict-eval = false'"'"'; fi; NIX_CONFIG="$NIX_CONFIG_WITH_APPEND" DEVENV_TASK_PASSTHROUGH=1 DEVENV_TUI=false ${PIPELINE_RUN_PREFIX:+$PIPELINE_RUN_PREFIX }"${DEVENV_BIN:?DEVENV_BIN not set}" tasks run examples:test'
+        run: 'pnpm run examples:test'
       - name: Upload failed example test results
         if: ${{ failure() && steps.test-examples.outcome == 'failure' }}
         uses: actions/upload-artifact@v4
@@ -1349,25 +729,12 @@ jobs:
           retention-days: 7
       - name: Deploy examples to Cloudflare
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'devenv tasks run examples:deploy' 'cd "${GITHUB_WORKSPACE:-$PWD}" && if [ -n "${NIX_CONFIG:-}" ]; then NIX_CONFIG_WITH_APPEND=$(printf '"'"'%s\n%s'"'"' "$NIX_CONFIG" '"'"'restrict-eval = false'"'"'); else NIX_CONFIG_WITH_APPEND='"'"'restrict-eval = false'"'"'; fi; NIX_CONFIG="$NIX_CONFIG_WITH_APPEND" DEVENV_TASK_PASSTHROUGH=1 DEVENV_TUI=false ${PIPELINE_RUN_PREFIX:+$PIPELINE_RUN_PREFIX }"${DEVENV_BIN:?DEVENV_BIN not set}" tasks run examples:deploy'
+        run: 'pnpm run examples:deploy'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - name: Validate hosted example links
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'devenv tasks run examples:validate-links' 'cd "${GITHUB_WORKSPACE:-$PWD}" && if [ -n "${NIX_CONFIG:-}" ]; then NIX_CONFIG_WITH_APPEND=$(printf '"'"'%s\n%s'"'"' "$NIX_CONFIG" '"'"'restrict-eval = false'"'"'); else NIX_CONFIG_WITH_APPEND='"'"'restrict-eval = false'"'"'; fi; NIX_CONFIG="$NIX_CONFIG_WITH_APPEND" DEVENV_TASK_PASSTHROUGH=1 DEVENV_TUI=false ${PIPELINE_RUN_PREFIX:+$PIPELINE_RUN_PREFIX }"${DEVENV_BIN:?DEVENV_BIN not set}" tasks run examples:validate-links'
-      - # v4.6.2
-        name: Upload Nix diagnostics artifact
-        if: failure() && env.NIX_STORE_DIAGNOSTICS_DIR != ''
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: 'nix-store-diagnostics-${{ github.job }}-${{ runner.os }}-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}'
-          path: ${{ env.NIX_STORE_DIAGNOSTICS_DIR }}
-          if-no-files-found: ignore
-          retention-days: 14
+        run: 'pnpm run examples:validate-links'
   build-deploy-docs:
     runs-on:
       [
@@ -1381,109 +748,56 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - # v3.24.1
-        name: Install Nix
-        uses: DeterminateSystems/determinate-nix-action@92957199488000b908fdad19f63711000965d8f3
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
+      - # v4.4.0
+        name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          extra-conf: |
-            experimental-features = nix-command flakes
-            accept-flake-config = true
-            connect-timeout = 10
-            stalled-download-timeout = 60
-            download-attempts = 3
-            extra-substituters = 
-            extra-trusted-public-keys = 
-            access-tokens = github.com=${{ github.token }}
-            extra-substituters = https://cache.nixos.org
-            extra-trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
-            ${{ runner.os == 'Linux' && 'sandbox = true' || '' }}
-            ${{ runner.os == 'Linux' && 'sandbox-fallback = false' || '' }}
-          summarize: true
-      - name: Prepare CI helper scripts
-        shell: bash
-        run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && set -euo pipefail
-          scripts_src='genie/ci-scripts'
-          scripts_dst='${{ runner.temp }}/composition-state/ci-runtime'
-          if [ ! -d "$scripts_src" ]; then
-            echo "::error::CI helper script directory is missing: $scripts_src"
-            exit 1
-          fi
-          rm -rf "$scripts_dst"
-          mkdir -p "$scripts_dst"
-          cp -R "$scripts_src/." "$scripts_dst/"
-          rm -f "$scripts_dst"/*.genie.ts
-          chmod +x "$scripts_dst"/*.sh
-      - name: Provide cachix CLI from nixpkgs
-        shell: bash
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          out=$(nix build --no-link --print-out-paths nixpkgs#cachix)
-          echo "$out/bin" >> "$GITHUB_PATH"
-      - # v17
-        name: Enable Cachix cache
-        uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866
+          node-version: '24'
+      - # v2.2.0
+        name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
-          name: livestore
-          skipPush: true
-      - name: Use pinned devenv from lock
+          bun-version: 1.4.4
+      - name: Install pnpm
         run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && DEVENV_REV=$(jq -r .nodes.devenv.locked.rev 'devenv.lock')
-          if [ -z "$DEVENV_REV" ] || [ "$DEVENV_REV" = "null" ]; then
-            printf '::error::%s missing .nodes.devenv.locked.rev\n' 'devenv.lock'
-            exit 1
-          fi
-          echo "DEVENV_REV=$DEVENV_REV" >> "$GITHUB_ENV"
-          echo "Pinned devenv rev: $DEVENV_REV"
-        shell: bash
-      - name: Isolate pnpm state
-        shell: bash
+          npm install --global --no-fund --no-audit "$(node -p "require('./package.json').packageManager")"
+          echo "PNPM_STORE_PATH=$(pnpm store path --silent)" >> "$GITHUB_ENV"
+      - # v6.1.0
+        name: Restore pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ env.PNPM_STORE_PATH }}
+          key: "pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'examples/pnpm-lock.yaml') }}"
+          restore-keys: 'pnpm-store-${{ runner.os }}-'
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Add workspace binaries to PATH
         run: |
-          cd "${GITHUB_WORKSPACE:-$PWD}" && set -euo pipefail
-          mkdir -p "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" "${{ runner.temp }}/composition-state/pnpm-home" .devenv
-          member_store=.devenv/pnpm-store-pure-v1
-          if [ -L "$member_store" ]; then
-            if [ "$(readlink "$member_store")" != "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" ]; then
-              echo "::error::owned member pnpm store symlink has the wrong target: $member_store" >&2
-              exit 1
-            fi
-          elif [ -e "$member_store" ]; then
-            echo "::error::refusing non-symlink owned member pnpm store path: $member_store" >&2
-            exit 1
-          else
-            ln -s "${{ runner.temp }}/composition-state/pnpm-store-pure-v1" "$member_store"
-          fi
-          echo "PNPM_STORE_DIR=${{ runner.temp }}/composition-state/pnpm-store-pure-v1" >> "$GITHUB_ENV"
-          echo "PNPM_CONFIG_STORE_DIR=${{ runner.temp }}/composition-state/pnpm-store-pure-v1" >> "$GITHUB_ENV"
-          echo "PNPM_HOME=${{ runner.temp }}/composition-state/pnpm-home" >> "$GITHUB_ENV"
-      - name: Resolve devenv
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'resolve devenv (devenv.lock)' 'cd "${GITHUB_WORKSPACE:-$PWD}" && '"'"'${{ runner.temp }}/composition-state/ci-runtime/resolve-devenv.sh'"'"' '"'"'devenv.lock'"'"''
-        shell: bash
+          echo "$GITHUB_WORKSPACE/scripts/bin" >> "$GITHUB_PATH"
+          echo "$GITHUB_WORKSPACE/scripts/node_modules/.bin" >> "$GITHUB_PATH"
+          echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
+      - # v6.1.0
+        name: Restore Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.cache/ms-playwright
+          key: 'playwright-${{ runner.os }}-1.64.1'
+      - name: Install Playwright Chromium
+        run: pnpm --dir docs exec playwright install --with-deps chromium
+      - # v2.0.5
+        name: Set up Deno
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with:
+          deno-version: 2.9.8
       - name: Build docs snippets
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'devenv tasks run docs:build:phase:snippets' 'cd "${GITHUB_WORKSPACE:-$PWD}" && if [ -n "${NIX_CONFIG:-}" ]; then NIX_CONFIG_WITH_APPEND=$(printf '"'"'%s\n%s'"'"' "$NIX_CONFIG" '"'"'restrict-eval = false'"'"'); else NIX_CONFIG_WITH_APPEND='"'"'restrict-eval = false'"'"'; fi; NIX_CONFIG="$NIX_CONFIG_WITH_APPEND" DEVENV_TASK_PASSTHROUGH=1 DEVENV_TUI=false ${PIPELINE_RUN_PREFIX:+$PIPELINE_RUN_PREFIX }"${DEVENV_BIN:?DEVENV_BIN not set}" tasks run docs:build:phase:snippets'
+        run: scripts/tasks/ci-phase.sh tmp/ci-docs snippets 20m -- mono docs snippets build
       - name: Build docs diagrams
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'devenv tasks run docs:build:phase:diagrams' 'cd "${GITHUB_WORKSPACE:-$PWD}" && if [ -n "${NIX_CONFIG:-}" ]; then NIX_CONFIG_WITH_APPEND=$(printf '"'"'%s\n%s'"'"' "$NIX_CONFIG" '"'"'restrict-eval = false'"'"'); else NIX_CONFIG_WITH_APPEND='"'"'restrict-eval = false'"'"'; fi; NIX_CONFIG="$NIX_CONFIG_WITH_APPEND" DEVENV_TASK_PASSTHROUGH=1 DEVENV_TUI=false ${PIPELINE_RUN_PREFIX:+$PIPELINE_RUN_PREFIX }"${DEVENV_BIN:?DEVENV_BIN not set}" tasks run docs:build:phase:diagrams'
+        run: scripts/tasks/ci-phase.sh tmp/ci-docs diagrams 20m -- mono docs diagrams build
       - name: Build Astro docs bundle
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'devenv tasks run docs:build:phase:astro' 'cd "${GITHUB_WORKSPACE:-$PWD}" && if [ -n "${NIX_CONFIG:-}" ]; then NIX_CONFIG_WITH_APPEND=$(printf '"'"'%s\n%s'"'"' "$NIX_CONFIG" '"'"'restrict-eval = false'"'"'); else NIX_CONFIG_WITH_APPEND='"'"'restrict-eval = false'"'"'; fi; NIX_CONFIG="$NIX_CONFIG_WITH_APPEND" DEVENV_TASK_PASSTHROUGH=1 DEVENV_TUI=false ${PIPELINE_RUN_PREFIX:+$PIPELINE_RUN_PREFIX }"${DEVENV_BIN:?DEVENV_BIN not set}" tasks run docs:build:phase:astro'
+        run: scripts/tasks/ci-phase.sh tmp/ci-docs astro-build 20m -- mono docs build --api-docs --skip-deps
       - name: Collect docs build diagnostics on failure
         if: ${{ failure() }}
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'devenv tasks run docs:build:diagnostics' 'cd "${GITHUB_WORKSPACE:-$PWD}" && if [ -n "${NIX_CONFIG:-}" ]; then NIX_CONFIG_WITH_APPEND=$(printf '"'"'%s\n%s'"'"' "$NIX_CONFIG" '"'"'restrict-eval = false'"'"'); else NIX_CONFIG_WITH_APPEND='"'"'restrict-eval = false'"'"'; fi; NIX_CONFIG="$NIX_CONFIG_WITH_APPEND" DEVENV_TASK_PASSTHROUGH=1 DEVENV_TUI=false ${PIPELINE_RUN_PREFIX:+$PIPELINE_RUN_PREFIX }"${DEVENV_BIN:?DEVENV_BIN not set}" tasks run docs:build:diagnostics'
+        run: scripts/tasks/ci-diagnostics.sh tmp/ci-docs
       - name: Upload docs build logs
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
@@ -1493,17 +807,6 @@ jobs:
           retention-days: 14
       - name: Deploy docs
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: |
-          __genie_ci_retry_script='${{ runner.temp }}/composition-state/ci-runtime/run-with-nix-gc-race-retry.sh'
-          bash "$__genie_ci_retry_script" 'devenv tasks run docs:deploy' 'cd "${GITHUB_WORKSPACE:-$PWD}" && if [ -n "${NIX_CONFIG:-}" ]; then NIX_CONFIG_WITH_APPEND=$(printf '"'"'%s\n%s'"'"' "$NIX_CONFIG" '"'"'restrict-eval = false'"'"'); else NIX_CONFIG_WITH_APPEND='"'"'restrict-eval = false'"'"'; fi; NIX_CONFIG="$NIX_CONFIG_WITH_APPEND" DEVENV_TASK_PASSTHROUGH=1 DEVENV_TUI=false ${PIPELINE_RUN_PREFIX:+$PIPELINE_RUN_PREFIX }"${DEVENV_BIN:?DEVENV_BIN not set}" tasks run docs:deploy'
+        run: 'pnpm run docs:deploy'
         env:
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-      - # v4.6.2
-        name: Upload Nix diagnostics artifact
-        if: failure() && env.NIX_STORE_DIAGNOSTICS_DIR != ''
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: 'nix-store-diagnostics-${{ github.job }}-${{ runner.os }}-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}'
-          path: ${{ env.NIX_STORE_DIAGNOSTICS_DIR }}
-          if-no-files-found: ignore
-          retention-days: 14

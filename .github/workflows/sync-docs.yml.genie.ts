@@ -9,44 +9,36 @@
  * that reason: it pinned pnpm via `pnpm/action-setup` while `packageManager`
  * moved to 11.8.0, so every run died at environment setup and the index went
  * unrefreshed for months. It now uses `livestoreSetupSteps` like every other
- * workflow, and calls the `docs:search:sync:*` devenv tasks rather than
- * invoking the Mixedbread CLI inline, so there is one way to run a sync.
+ * workflow, and runs the `docs:search:sync` task rather than invoking the
+ * Mixedbread CLI inline, so there is one way to run a sync.
  *
  * Target selection is two gated jobs rather than a shell branch on an env var.
  * The previous single-step form silently fell back to a legacy store id when
  * its target's secret was unset, which is how a prod sync ended up writing the
  * dev store.
  */
-import {
-  bashShellDefaults,
-  githubWorkflow,
-  livestoreSetupSteps,
-  nixDiagnosticsArtifactStep,
-  runDevenvTasksBefore,
-} from '../../genie/repo.ts'
-
-const withNixDiagnosticsOnFailure = (steps: unknown[]) => [...steps, nixDiagnosticsArtifactStep()]
+import { bashShellDefaults, githubWorkflow, livestoreSetupSteps, runTask } from '../../genie/repo.ts'
 
 /** A push to `main` only ever refreshes the dev index; prod is release-gated. */
 const isDevTarget = "github.event_name == 'push' || inputs.target == 'dev'"
 const isProdTarget = "github.event_name == 'workflow_dispatch' && inputs.target == 'prod'"
 
-const syncJob = ({ gate, task, env }: { gate: string; task: string; env: Record<string, string> }) => ({
+const syncJob = ({ gate, surface, env }: { gate: string; surface: 'dev' | 'prod'; env: Record<string, string> }) => ({
   if: `\${{ ${gate} }}`,
   'runs-on': 'ubuntu-24.04',
   'timeout-minutes': 20,
   defaults: bashShellDefaults,
-  steps: withNixDiagnosticsOnFailure([
+  steps: [
     ...livestoreSetupSteps,
     {
       name: 'Sync docs search index',
-      run: runDevenvTasksBefore(task),
+      run: runTask('docs:search:sync', surface),
       env: {
         MXBAI_API_KEY: '${{ secrets.MXBAI_API_KEY }}',
         ...env,
       },
     },
-  ]),
+  ],
 })
 
 export default githubWorkflow({
@@ -75,12 +67,12 @@ export default githubWorkflow({
   jobs: {
     'sync-dev': syncJob({
       gate: isDevTarget,
-      task: 'docs:search:sync:dev',
+      surface: 'dev',
       env: { MXBAI_VECTOR_STORE_ID_DEV: '${{ secrets.MXBAI_VECTOR_STORE_ID_DEV }}' },
     }),
     'sync-prod': syncJob({
       gate: isProdTarget,
-      task: 'docs:search:sync:prod',
+      surface: 'prod',
       env: { MXBAI_VECTOR_STORE_ID_PROD: '${{ secrets.MXBAI_VECTOR_STORE_ID_PROD }}' },
     }),
   },

@@ -1,4 +1,4 @@
-import { bashShellDefaults, githubWorkflow, livestoreSetupSteps } from '../../genie/repo.ts'
+import { bashShellDefaults, githubWorkflow, livestoreSetupSteps, runTask } from '../../genie/repo.ts'
 
 export default githubWorkflow({
   name: 'DevTools artifact manifest',
@@ -122,7 +122,7 @@ jq -n \\
         },
         {
           name: 'Verify artifact manifest',
-          run: '$DEVENV_BIN tasks run release:devtools-artifact:verify --mode before --no-tui',
+          run: runTask('devtools-artifact:verify'),
         },
         {
           name: 'Open manifest update PR',

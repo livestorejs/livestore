@@ -15,7 +15,6 @@ const paths = [
   'scripts/bootstrap-minimal.sh',
   'package.json',
   'pnpm-lock.yaml',
-  'devenv.lock',
 ]
 
 const setup = [
@@ -70,17 +69,17 @@ export default githubWorkflow({
       defaults: bashShellDefaults,
       steps: [
         ...setup,
-        { uses: 'DeterminateSystems/determinate-nix-action@v3', 'timeout-minutes': 2 },
         {
-          name: 'Resolve locked browser runtime',
-          'timeout-minutes': 4,
-          run: 'bash scripts/src/meetings/resolve-playwright.sh',
+          // The Chromium build that the workspace's locked Playwright version expects.
+          name: 'Install browser runtime',
+          'timeout-minutes': 6,
+          run: 'pnpm --dir docs exec playwright install --with-deps chromium',
         },
         {
           name: 'Verify canonical production page',
           id: 'site',
           'timeout-minutes': 8,
-          run: 'PLAYWRIGHT_BIN="$(command -v node)" "$MEETING_PLAYWRIGHT_WRAPPER" docs/src/utils/verify-contributor-meeting.ts',
+          run: 'node docs/src/utils/verify-contributor-meeting.ts',
         },
         {
           name: 'Reconcile and verify Google Calendar',

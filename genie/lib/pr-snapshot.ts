@@ -22,7 +22,6 @@
  * either does not fail loudly; it silently finds nothing.
  */
 
-import { runDevenvTasksBefore } from './ci-steps.ts'
 import {
   bashShellDefaults,
   githubTokenEnv,
@@ -69,8 +68,8 @@ export type PrSnapshotSharedOptions = {
 export type PrSnapshotPackJobOptions = PrSnapshotSharedOptions & {
   /** Setup steps run after the pinned-SHA checkout. */
   readonly setupStepsAfterCheckout: readonly WorkflowStep[]
-  /** Devenv task packing tarballs into `$SNAPSHOT_OUT_DIR`. */
-  readonly packTask: string
+  /** Shell command packing tarballs into `$SNAPSHOT_OUT_DIR` (reads `GIT_SHA` and `PR_NUMBER`). */
+  readonly packCommand: string
   /** Repo-relative path to the emitted boundary suite. Defaults to the shared location. */
   readonly validatorTestPath?: string
   /** Runner for the untrusted pack job. */
@@ -99,7 +98,7 @@ export const prSnapshotPackJob = (opts: PrSnapshotPackJobOptions) => {
     validatorScriptPath = emittedPrSnapshotValidatorPath,
     validatorTestPath = emittedPrSnapshotValidatorTestPath,
     setupStepsAfterCheckout,
-    packTask,
+    packCommand,
     runsOn,
     submodules,
   } = opts
@@ -131,7 +130,7 @@ export const prSnapshotPackJob = (opts: PrSnapshotPackJobOptions) => {
         },
         {
           name: 'Pack exact-SHA snapshot',
-          run: runDevenvTasksBefore(packTask),
+          run: packCommand,
           env: {
             ...githubTokenEnv(),
             GIT_SHA: '${{ github.event.pull_request.head.sha }}',
