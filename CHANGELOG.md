@@ -43,6 +43,10 @@ For maintainers and contributors:
   collected (job summaries already list the same links), pointed two tutorial
   links at the current docs instead of `dev.docs`, and renamed the compose
   service to `dev` to match livestore-contrib ([#1784](https://github.com/livestorejs/livestore/pull/1784)).
+- **Wrangler:** Updated from 4.42.2 to 4.177.0 in `@livestore/utils-dev`, the
+  Cloudflare packages and the examples. It respects `NO_PROXY`, so tests can reach
+  their local dev server behind an HTTP proxy
+  ([#1789](https://github.com/livestorejs/livestore/pull/1789)).
 
 ## 0.5.1
 
