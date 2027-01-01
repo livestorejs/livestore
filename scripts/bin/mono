@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
-# Entry point of the `mono` CLI. It runs the same from a devenv shell, a plain shell, CI and
-# `package.json` scripts: the workspace root is derived from this file, and the development
-# defaults that devenv used to export are applied only where the caller hasn't set them.
+# Entry point of the `mono` CLI. It runs the same from any shell, CI and `package.json` scripts:
+# the workspace root is derived from this file, and the development defaults below apply only
+# where the caller hasn't set them.
 set -eu
 
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)

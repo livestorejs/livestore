@@ -29,7 +29,7 @@ const add = (path, reason, scan = true) => {
   if (seeds.has(path) === false) seeds.set(path, reason)
   if (scan === true && source.test(path) === true) scanSeeds.add(path)
 }
-// Nix setup runs genie; Netlify rebuilds docs with its token; Cloudflare builds
+// Workspace setup runs genie; Netlify rebuilds docs with its token; Cloudflare builds
 // each example with its token. Retain the dynamic plugin discovery directories.
 const surfaces = ['scripts/', 'genie/', 'nix/', 'docs/', 'examples/', '.infra/', 'tests/integration/']
 for (const path of files) {
@@ -37,7 +37,7 @@ for (const path of files) {
     surfaces.some((prefix) => path.startsWith(prefix)) === true ||
     path.endsWith('.genie.ts') === true ||
     /(?:^|\/)(?:package\.json|tsconfig[^/]*\.json)$/.test(path) === true ||
-    /(?:^|\/)(?:pnpm[^/]*|devenv\.[^/]+)$/.test(path) === true ||
+    /(?:^|\/)(?:pnpm[^/]*|\.bun-version)$/.test(path) === true ||
     path.startsWith('patches/') === true
   )
     add(

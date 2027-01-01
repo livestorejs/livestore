@@ -15,12 +15,16 @@ account, written in OpenTofu (HCL). A provider directory owns the resources of
 exactly one account, so account boundaries are visible in the tree rather than
 encoded in configuration.
 
-Operator entry points are devenv tasks, never bare `tofu` invocations, so that
-credential injection cannot be skipped:
+Operator entry points are root `package.json` tasks backed by
+`scripts/tasks/<provider>-iac.sh`, never bare `tofu` invocations, so that
+credential injection cannot be skipped. They need `tofu` on `PATH`:
 
-- `dt infra:<provider>:plan` — read-only; reports drift between declared and
-  live state.
-- `dt infra:<provider>:apply` — converges live state onto the declaration.
+- `pnpm run infra:<provider> plan` — read-only; reports drift between declared
+  and live state.
+- `pnpm run infra:<provider> drift-check` — the same plan with a non-zero exit
+  on drift, used by CI.
+- `pnpm run infra:<provider> apply` — converges live state onto the
+  declaration.
 
 ## Ownership Model — Adopt, Never Recreate (LS.DEL.INFRA-R04)
 
@@ -36,7 +40,7 @@ site, and does not read it through a data source. This makes disruption of the
 surrounding resource structurally impossible rather than merely unlikely.
 
 Where a provider treats a value as write-only — accepted on write, never
-returned on read — the declaration owns the resource's *shape* (existence,
+returned on read — the declaration owns the resource's _shape_ (existence,
 scopes, contexts) and not its value. The value is governed by
 `LS.DEL.INFRA-R03` instead. See
 [.decisions/0001-netlify-env-iac.md](./.decisions/0001-netlify-env-iac.md).
@@ -89,23 +93,23 @@ Two consequences follow, and both are ordering rules:
   Import writes non-secret values into state verbatim, so adopting a credential
   that a provider holds as ordinary configuration would publish it. Where a
   live resource stores a credential unprotected, it moves to the provider's
-  secret mechanism *before* adoption, never after.
+  secret mechanism _before_ adoption, never after.
 
 A rotation is a supervised act for the same reason: it writes a secret value
 into state, so the resulting state is not committed.
 
 ## Provider Surfaces
 
-| Surface | Provider | Declared |
-| --- | --- | --- |
-| Docs site env vars (both surfaces) | Netlify | yes |
-| `livestore.dev` hand-authored DNS | Netlify (zone is Netlify-hosted) | yes |
-| Docs custom domains | Netlify | yes |
-| `livestore.dev` `NETLIFY`-type records | Netlify | indirectly — see below |
-| Docs search index | Mixedbread | no |
-| Examples hosting | Cloudflare Workers | no |
-| CI runners | Namespace, GitHub-hosted | no |
-| Community bot | Discord | not in this repository |
+| Surface                                | Provider                         | Declared               |
+| -------------------------------------- | -------------------------------- | ---------------------- |
+| Docs site env vars (both surfaces)     | Netlify                          | yes                    |
+| `livestore.dev` hand-authored DNS      | Netlify (zone is Netlify-hosted) | yes                    |
+| Docs custom domains                    | Netlify                          | yes                    |
+| `livestore.dev` `NETLIFY`-type records | Netlify                          | indirectly — see below |
+| Docs search index                      | Mixedbread                       | no                     |
+| Examples hosting                       | Cloudflare Workers               | no                     |
+| CI runners                             | Namespace, GitHub-hosted         | no                     |
+| Community bot                          | Discord                          | not in this repository |
 
 `NETLIFY`-type records are created by Netlify from each site's domain settings
 and cannot be declared directly, so they are governed by owning the claims that

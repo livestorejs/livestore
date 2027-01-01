@@ -47,7 +47,7 @@ if command -v fish >/dev/null 2>&1; then
     "$HOME/.config/fish/completions/mono.fish"
 fi
 
-# Zsh completions (project-local via FPATH, loaded in devenv.nix enterShell)
+# Zsh completions (project-local via FPATH; add scripts/.completions/zsh/site-functions to FPATH)
 if command -v zsh >/dev/null 2>&1; then
   ZSH_COMPLETIONS_DIR="$WORKSPACE_ROOT/scripts/.completions/zsh/site-functions"
   mkdir -p "$ZSH_COMPLETIONS_DIR"

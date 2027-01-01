@@ -3,7 +3,8 @@
 ## DevTools artifacts
 
 Run `bun tests/integration/scripts/run-tests.ts devtools --workers 1` from the
-repository root inside `devenv shell`. `--grep <pattern>` selects scenarios.
+repository root after `./scripts/bootstrap.sh` and, once,
+`pnpm run setup:browsers`. `--grep <pattern>` selects scenarios.
 The default fixture retains the app's normal package version.
 
 Set `LIVESTORE_TEST_DEVTOOLS_VERSION_SKEW=1` to give the app and all its real
@@ -16,8 +17,8 @@ LIVESTORE_TEST_DEVTOOLS_VERSION_SKEW=1 bun tests/integration/scripts/run-tests.t
   devtools --grep 'package version skew' --workers 1
 ```
 
-The existing `test:integration:playwright:suite` CI task runs the unchanged
-normal suite first, then just these two web scenarios with skew enabled. The
+`pnpm run test:playwright devtools` (`scripts/tasks/playwright-suite.sh`), the
+task CI runs, runs the unchanged normal suite first, then just these two web scenarios with skew enabled. The
 second pass writes its HTML report beneath `playwright-report/version-skew` and
 its traces beneath `test-results/devtools-version-skew`, preserving the normal
 suite's evidence. The full suite is not duplicated.

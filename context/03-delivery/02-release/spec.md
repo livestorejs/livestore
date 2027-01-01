@@ -226,8 +226,9 @@ token creation, only inline Bash from the code-owned workflow runs: reconcile
 fork-PR contributor approval, apply the desired rulesets, then verify managed
 fields and fail with a diff on residual drift. The admin-token comparison
 includes bypass actors and suppresses GitHub-expanded pull-request defaults.
-No Nix/devenv setup, repository scripts, or PR plan job receives the key or token.
-Local `github:rulesets:{sync,plan,check}` tasks remain available for `main-branch-rules`.
+No dependency install, repository script, or PR plan job receives the key or token.
+Locally, `mono github rulesets sync` (`--dry-run` to preview) and
+`mono github rulesets check` remain available for `main-branch-rules`.
 Ruleset reconciliation does not affect the `ci` conclusion or gate snapshot
 publication.
 

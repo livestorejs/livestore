@@ -49,6 +49,11 @@ For maintainers and contributors:
   `scripts/tasks/`. `pnpm run lint` is the complete lint gate in both setups,
   and `mono` runs from any shell. Only the wa-sqlite build still uses Nix
   ([#1785](https://github.com/livestorejs/livestore/pull/1785)).
+- **One development setup:** devenv is gone. Node 24, Bun (`.bun-version`) and
+  the exact pnpm plus `./scripts/bootstrap.sh` (formerly `bootstrap-minimal.sh`)
+  set up a checkout and enable a pre-commit hook running `pnpm run check`;
+  `pnpm run setup:browsers` installs Chromium for browser tests, and Nix is only
+  needed to rebuild wa-sqlite. Decision 0004 supersedes the two-lane setup.
 
 ## 0.5.1
 

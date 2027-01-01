@@ -24,7 +24,7 @@
 /scripts/ @schickling @bohdanbirdie
 /genie/ @schickling @bohdanbirdie
 /nix/ @schickling @bohdanbirdie
-/devenv.* @schickling @bohdanbirdie
+/.githooks/ @schickling @bohdanbirdie
 /docs/ @schickling @bohdanbirdie
 /examples/ @schickling @bohdanbirdie
 /tests/integration/ @schickling @bohdanbirdie

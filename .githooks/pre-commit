@@ -1,0 +1,4 @@
+#!/bin/sh
+# Type check and lint before each commit (`pnpm run check`): the same gates CI's type-check and lint
+# jobs run. Bypass once with `git commit --no-verify`.
+exec pnpm run check

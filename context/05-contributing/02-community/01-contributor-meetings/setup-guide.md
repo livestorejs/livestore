@@ -106,11 +106,10 @@ details. Never edit the Google copy independently to change the schedule.
 
 ## Failures and recovery
 
-The workflow validates with Node.js 24, Bun 1.3.13, and the exact pnpm version
-declared in `package.json`, using `scripts/bootstrap-minimal.sh`. Publication
-additionally installs the Chromium build of the workspace's locked Playwright
-version (`playwright install --with-deps chromium`). A cold full
-development-environment bootstrap is not required for schedule updates. Job
+The workflow validates with Node.js 24, the Bun version in `.bun-version`, and
+the exact pnpm version declared in `package.json`, using `scripts/bootstrap.sh`.
+Publication additionally installs the Chromium build of the workspace's locked
+Playwright version (`playwright install --with-deps chromium`). Job
 deadlines are ten minutes for validation and thirty minutes for publication.
 Publication phase limits are two minutes for dependencies, six for the browser,
 eight for site verification, and nine for Google reconciliation, leaving five

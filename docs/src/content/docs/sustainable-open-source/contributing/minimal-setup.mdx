@@ -1,0 +1,289 @@
+---
+title: Development Setup
+description: Set up the LiveStore repository with Node.js, Bun and pnpm, and run its tasks.
+---
+
+import { REACT_VERSION, EFFECT_VERSION } from '../../../../../../packages/@local/shared/src/CONSTANTS'
+
+The repository has one development setup: Node.js 24, Bun and pnpm. CI uses the
+same toolchain and runs the same tasks. Nix is needed only to rebuild the
+vendored wa-sqlite build.
+
+## Prerequisites
+
+### Personal experience
+
+Depending on the kind of contribution you're interested in, the following
+experience is recommended:
+
+- Deep experience with TypeScript (incl. type-level programming)
+- Solid working knowledge of [Effect-TS](https://effect.website) — LiveStore is
+  implemented on top of Effect and makes heavy use of its primitives (`Effect`,
+  `Layer`, `Schema`, `Stream`, `Context.Reference`, `Ref`, etc.). Willingness to ramp up
+  is acceptable, but most non-trivial contributions assume fluency.
+- Experience with TypeScript monorepo setups
+- Experience with distributed systems
+
+### Toolchain
+
+Install:
+
+- [Node.js 24](https://nodejs.org/en/download)
+- [Bun](https://bun.sh/docs/installation), at the version in `.bun-version`.
+  CI and the Docker image use exactly that version; the bootstrap warns if
+  yours differs.
+- The pnpm version declared by `package.json#packageManager`, using the
+  [official pnpm installation options](https://pnpm.io/installation).
+
+Confirm the tools resolve from your shell:
+
+```bash
+node --version
+bun --version
+pnpm --version
+```
+
+## Initial setup
+
+```bash
+git clone https://github.com/livestorejs/livestore.git
+cd livestore
+./scripts/bootstrap.sh
+```
+
+The bootstrap checks the Node.js major version, Bun and the exact pnpm version,
+runs `pnpm install --frozen-lockfile`, and enables the repository's pre-commit
+hook by setting `core.hooksPath` to `.githooks` (unless you already configured
+a hooks path). It never installs or upgrades tools globally. If you prefer, run
+the install yourself after checking the same prerequisites:
+
+```bash
+pnpm install --frozen-lockfile
+```
+
+Setup only makes dependencies ready. It does not type check, test or build
+anything.
+
+If your work includes browser tests, docs builds or example tests, install
+Playwright's Chromium once:
+
+```bash
+pnpm run setup:browsers
+```
+
+On Linux hosts without the browser's system libraries, run
+`pnpm --dir docs exec playwright install --with-deps chromium` instead, as CI
+does.
+
+## Common commands
+
+Every task is a script in the root `package.json` and runs from any shell in
+the repository root. CI runs the same scripts.
+
+| Work                         | Command                                                        | Extra prerequisite                       |
+| ---------------------------- | -------------------------------------------------------------- | ---------------------------------------- |
+| Type check and lint          | `pnpm run check`                                               | —                                        |
+| Type check                   | `pnpm run ts:check`                                            | —                                        |
+| Lint, or fix and regenerate  | `pnpm run lint`, `pnpm run lint:fix`                           | —                                        |
+| Regenerate generated files   | `pnpm run genie`                                               | —                                        |
+| Unit tests                   | `pnpm run test:unit`                                           | —                                        |
+| Sync-provider tests          | `pnpm run test:sync-provider <provider>`                       | —                                        |
+| Integration tests            | `pnpm run test:integration <suite>`                            | Chromium for browser suites              |
+| Performance tests            | `pnpm run test:perf`                                           | Chromium                                 |
+| Docs                         | `pnpm run docs:dev`, `pnpm run docs:build`                     | Chromium for diagrams                    |
+| Examples                     | `pnpm run examples:install`, `examples:build`, `examples:test` | Chromium for `examples:test`             |
+| Rebuild wa-sqlite            | `pnpm run wa-sqlite:build`                                     | [Nix](#rebuilding-wa-sqlite)             |
+
+There is no single task that runs every test suite. Run `pnpm run test:unit`
+plus the integration suites relevant to your change.
+
+`pnpm run lint` is the gate CI's `lint` job runs: formatting (oxfmt),
+type-aware oxlint, generated-file freshness, circular imports and Markdown
+imports. `pnpm run lint:fix` formats, applies lint fixes and regenerates first.
+
+To work on a single Vitest file, call Vitest directly:
+
+```bash
+pnpm exec vitest run packages/@livestore/common/src/schema/EventSequenceNumber.test.ts
+```
+
+### The `mono` CLI
+
+Many tasks call the repository's `mono` CLI. Run it as `pnpm mono …` or
+`scripts/bin/mono …`; it finds the workspace root and sets development defaults
+itself, so it works from any shell. `pnpm mono --help` lists its commands.
+
+Release workflows are documented in
+[`context/03-delivery/02-release/release-workflows-runbook.md`](https://github.com/livestorejs/livestore/blob/main/context/03-delivery/02-release/release-workflows-runbook.md).
+
+## Before committing
+
+The pre-commit hook enabled by the bootstrap runs `pnpm run check` (type check
+and lint). Bypass it once with `git commit --no-verify`. For a tighter loop,
+run these yourself:
+
+- `pnpm run lint:fix` — format, auto-fix lint issues and regenerate
+- `pnpm run ts:check` — ensure TypeScript passes
+- `pnpm run test:unit` and the relevant `pnpm run test:integration <suite>` —
+  run tests
+
+## Rebuilding wa-sqlite
+
+The repository commits the SQLite WebAssembly build, so ordinary work never
+rebuilds it. Rebuilding it needs [Nix](https://nixos.org/) with flakes enabled
+(for example via the
+[Determinate Nix Installer](https://docs.determinate.systems/determinate-nix/)):
+
+```bash
+pnpm run wa-sqlite:build
+```
+
+This runs the Emscripten build defined by the flake in
+`packages/@livestore/wa-sqlite`. See
+[wa-sqlite management](https://github.com/livestorejs/livestore/blob/main/context/03-delivery/03-artifacts/wa-sqlite-management.md).
+
+## Environment variables
+
+`mono` sets development defaults (for example `LS_DEV` and the local
+OpenTelemetry endpoints) only where you haven't set them, so exporting a
+variable in your shell overrides them.
+
+The repository ships an optional `.envrc` for [direnv](https://direnv.net): it
+puts `mono` and the workspace binaries on `PATH` and loads a git-ignored
+`.envrc.local` for private overrides (credentials, custom service endpoints).
+Nothing requires direnv.
+
+### OpenTelemetry setup
+
+As a local OpenTelemetry setup, we recommend the
+[docker-otel-lgtm](https://github.com/grafana/docker-otel-lgtm) setup.
+
+Export the following in your shell (or in `.envrc.local` if you use direnv):
+
+```bash
+export VITE_GRAFANA_ENDPOINT="http://localhost:30003"
+export GRAFANA_ENDPOINT="http://localhost:30003"
+export OTEL_EXPORTER_OTLP_ENDPOINT="http://localhost:4318"
+export VITE_OTEL_EXPORTER_OTLP_ENDPOINT="http://localhost:4318"
+```
+
+## Docker (optional)
+
+The root `Dockerfile` builds the same toolchain from a clean image and runs a
+fixed set of checks (lint, a TypeScript build, core unit tests, two example
+builds and the docs source check). CI's `minimal-dev` job builds it on every
+pull request. Compose makes it interactive:
+
+```bash
+docker compose build
+LOCAL_UID="$(id -u)" LOCAL_GID="$(id -g)" docker compose run --rm dev
+```
+
+The image ships its install under `/app`, while Compose bind-mounts your
+checkout at `/workspace`. Prepare the mounted checkout once inside the
+container:
+
+```bash
+./scripts/bootstrap.sh
+```
+
+Use an exclusive checkout and do not run host and container installs
+concurrently. The image includes Git so docs links resolve from your
+checkout's branch; in a linked Git worktree, whose repository metadata lives
+outside the mount, set `GITHUB_BRANCH_NAME` instead. The image omits browsers,
+Nix, release credentials and infrastructure tools.
+
+## Working in the monorepo
+
+- TypeScript
+  - LiveStore tries to follow the strictest TypeScript rules possible to ensure
+    type safety and avoid subtle bugs.
+  - LiveStore makes heavy use of
+    [TypeScript project references](https://www.typescriptlang.org/docs/handbook/project-references.html).
+  - Each package's `tsconfig.json` is generated from its `tsconfig.json.genie.ts`;
+    the root `tsconfig.dev.json` builds the whole workspace.
+- LiveStore is primarily developed in VSCode/Cursor.
+- Testing
+  - LiveStore uses Vitest for most tests and Playwright for browser tests.
+
+### Notable used tools / technologies
+
+- [TypeScript](https://www.typescriptlang.org/)
+- [Effect](https://effect.website)
+- [pnpm](https://pnpm.io/)
+- [Bun](https://bun.sh/)
+- [Vitest](https://vitest.dev/)
+- [Playwright](https://playwright.dev/)
+- [OpenTelemetry](https://opentelemetry.io/)
+- [wa-sqlite](https://github.com/rhashimoto/wa-sqlite) (included as git subtree) - see [wa-sqlite management](https://github.com/livestorejs/livestore/blob/main/context/03-delivery/03-artifacts/wa-sqlite-management.md)
+- [Nix](https://zero-to-nix.com/) (only for rebuilding wa-sqlite)
+
+### Package management
+
+- This project uses [pnpm](https://pnpm.io/) to manage the workspace.
+- We're using the `workspace:*` protocol to link packages together.
+- We should try to keep dependencies to an absolute minimum and only add them if
+  we absolutely need them.
+- We also need to manually add peer dependencies for each package.
+- We should try to avoid duplicate dependencies across the monorepo as much as
+  possible as duplicate dependencies can lead to a lot of issues and pain.
+- Many `package.json` files (and other config files) are generated from
+  `.genie.ts` sources — edit the `.genie.ts` and run `pnpm run genie` rather
+  than editing generated files directly. CI fails when a generated file is
+  stale.
+- For updating dependencies across the monorepo, see
+  [`context/03-delivery/02-release/dependency-management.md`](https://github.com/livestorejs/livestore/blob/main/context/03-delivery/02-release/dependency-management.md)
+  (catalog policy, peer-dep handling, validation).
+
+### Notes on external dependencies
+
+LiveStore tries to use as few external dependencies as possible. Given LiveStore
+is built on top of Effect, which can be considered a standard library for
+TypeScript, it should handle most use cases.
+
+#### Notes on some packages
+
+The following packages need to be updated with extra care:
+
+- `react`/`react-dom` as we need to move in lockstep with Expo / React Native
+  (currently pinned to {REACT_VERSION})
+- `effect` (currently pinned to {EFFECT_VERSION})
+
+#### Effect
+
+- LiveStore makes heavy use of the [Effect](https://effect.website) library and
+  ecosystem throughout the implementation of the various packages.
+- Effect is not imposed on the app developers using LiveStore but where it makes
+  sense, LiveStore is also exposing a Effect-based API (e.g. `createStore`).
+
+### Notes on monorepo structure
+
+- The `@livestore/utils` package re-exports many common modules/functions (e.g.
+  from `effect`) in order to
+  - Reduce the number of direct dependencies for other packages
+  - Allows for convenient extension of modules (e.g. adding methods to
+    `Effect.___`, `Schema.___`, ...)
+
+### Examples
+
+- You'll find all examples in the `/examples` directory.
+- All examples are self-contained and can be run independently.
+- Examples use explicit version dependencies (e.g., `0.3.2-dev.0`) for LiveStore packages.
+- Examples are not part of the monorepo TypeScript build system to maintain independence.
+- Each example has its own TypeScript configuration that's independent of the
+  monorepo build system.
+
+To change an example, edit it in `/examples/<example-name>`, run it (e.g.
+`pnpm dev` in the example directory), and commit your changes.
+
+## Docs
+
+The LiveStore docs are built with
+[Astro Starlight](https://starlight.astro.build/). See
+[Docs](/sustainable-open-source/contributing/docs) for how to work on them.
+
+## Related external repos
+
+- [Fork of wa-sqlite](https://github.com/livestorejs/wa-sqlite) with Nix build setup included as git subtree.
+- DevTools distributable assets are consumed through public artifact releases;
+  this repository should not contain non-public DevTools source.
