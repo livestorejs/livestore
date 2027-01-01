@@ -45,7 +45,7 @@ export const makeClientSession = <R>({
     sessionInfo: Devtools.SessionInfo.SessionInfo
   }) => Effect.Effect<void, UnknownError, Scope.Scope | R>
   webmeshMode: 'direct' | 'proxy'
-  registerBeforeUnload: (onBeforeUnload: () => void) => () => void
+  registerBeforeUnload: Devtools.RegisterBeforeUnload
   /** Browser origin of the client session; used for origin-scoped DevTools mesh channels */
   origin: string | undefined
 }): Effect.Effect<ClientSession, never, Scope.Scope | R> =>
@@ -84,6 +84,8 @@ export const makeClientSession = <R>({
           sessionInfo,
         }).pipe(Effect.tapCauseLogPretty, Effect.forkScoped)
 
+        const unloadGate = yield* Devtools.makeUnloadGate(registerBeforeUnload)
+
         yield* webmeshNode.listenForChannel.pipe(
           Stream.filter(
             (res) =>
@@ -93,6 +95,8 @@ export const makeClientSession = <R>({
           Stream.tap(
             Effect.fnUntraced(
               function* ({ channelName, source }) {
+                yield* unloadGate.await
+
                 const clientSessionDevtoolsChannel = yield* webmeshNode.makeChannel({
                   target: source,
                   channelName,
@@ -108,10 +112,7 @@ export const makeClientSession = <R>({
                 yield* Effect.addFinalizer(() => sendDisconnect)
 
                 // Disconnect on before unload
-                yield* Effect.acquireRelease(
-                  Effect.sync(() => registerBeforeUnload(() => sendDisconnect.pipe(Effect.runFork))),
-                  (unsub) => Effect.sync(() => unsub()),
-                )
+                yield* unloadGate.onUnload(sendDisconnect)
 
                 yield* connectDevtoolsToStore(clientSessionDevtoolsChannel)
               },

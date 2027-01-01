@@ -43,6 +43,7 @@ import { nanoid } from '@livestore/utils/nanoid'
 import * as Webmesh from '@livestore/webmesh'
 import * as WebmeshWorker from '@livestore/webmesh/worker'
 
+import { registerBeforeUnload } from '../common/before-unload.ts'
 import { connectWebmeshNodeClientSession } from '../web-worker/client-session/client-session-devtools.ts'
 import { loadSqlite3 } from '../web-worker/client-session/sqlite-loader.ts'
 import {
@@ -188,14 +189,7 @@ export const makeInMemoryAdapter =
               schema,
             })
           }),
-        registerBeforeUnload: (onBeforeUnload) => {
-          if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-            window.addEventListener('beforeunload', onBeforeUnload)
-            return () => window.removeEventListener('beforeunload', onBeforeUnload)
-          }
-
-          return () => {}
-        },
+        registerBeforeUnload,
       })
 
       return clientSession
@@ -374,7 +368,7 @@ const makeDevtoolsOptions = ({
           target: makeSharedWorkerNodeName({ storeId }),
         }).pipe(Effect.tapCauseLogPretty, dieOnRpcClientError, Effect.forkScoped)
 
-        return { node, persistenceInfo, mode: 'direct' }
+        return { node, persistenceInfo, mode: 'direct', registerBeforeUnload }
       }),
     }
   })

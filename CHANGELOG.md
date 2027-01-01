@@ -13,6 +13,9 @@ Install the development build with `npm install @livestore/livestore@dev`.
 
 ### Bug Fixes
 
+- **DevTools:** Reconnects to the new page after a web app is reloaded. Before, it could
+  stay connected to the closing page and stop updating, or show its old in-memory data
+  ([#1489](https://github.com/livestorejs/livestore/issues/1489)).
 - **DevTools:** Chrome extension release ZIPs now use the release version in
   their directory name and extension manifest instead of retaining the pinned
   artifact's version. Stable releases use the `LiveStore Devtools` name.

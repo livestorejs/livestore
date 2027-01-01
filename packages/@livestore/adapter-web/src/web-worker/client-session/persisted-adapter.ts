@@ -31,6 +31,7 @@ import {
 import { BrowserWorker, Opfs, WebError, WebLock } from '@livestore/utils/effect/browser'
 import { nanoid } from '@livestore/utils/nanoid'
 
+import { registerBeforeUnload } from '../../common/before-unload.ts'
 import { makeSingleTabAdapter } from '../../single-tab/single-tab-adapter.ts'
 import {
   readPersistedStateDbFromClientSession,
@@ -558,14 +559,7 @@ export const makePersistedAdapter =
             devtoolsEnabled,
             schema,
           }),
-        registerBeforeUnload: (onBeforeUnload) => {
-          if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-            window.addEventListener('beforeunload', onBeforeUnload)
-            return () => window.removeEventListener('beforeunload', onBeforeUnload)
-          }
-
-          return () => {}
-        },
+        registerBeforeUnload,
       })
 
       return clientSession

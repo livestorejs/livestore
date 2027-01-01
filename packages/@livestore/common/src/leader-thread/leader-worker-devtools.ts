@@ -69,7 +69,9 @@ export const bootDevtools = Effect.fn('@livestore/common:leader-thread:devtools:
     return
   }
 
-  const { node, persistenceInfo, mode } = bootResult.value
+  const { node, persistenceInfo, mode, registerBeforeUnload = () => () => {} } = bootResult.value
+
+  const unloadGate = yield* Devtools.makeUnloadGate(registerBeforeUnload)
 
   yield* node.listenForChannel.pipe(
     Stream.filter(
@@ -77,12 +79,17 @@ export const bootDevtools = Effect.fn('@livestore/common:leader-thread:devtools:
     ),
     Stream.tap(({ channelName, source }) =>
       Effect.gen(function* () {
+        yield* unloadGate.await
+
         const channel = yield* node.makeChannel({
           target: source,
           channelName,
           schema: { listen: Devtools.Leader.MessageToApp, send: Devtools.Leader.MessageFromApp },
           mode,
         })
+
+        // Otherwise DevTools could still load this page's data while it waits for the next page
+        yield* unloadGate.onUnload(channel.shutdown)
 
         const sendMessage: SendMessageToDevtools = (message) =>
           channel
@@ -106,7 +113,7 @@ export const bootDevtools = Effect.fn('@livestore/common:leader-thread:devtools:
           sendMessage,
           persistenceInfo,
         })
-      }).pipe(Effect.tapCauseLogPretty, Effect.forkScoped),
+      }).pipe(Effect.scoped, Effect.tapCauseLogPretty, Effect.forkScoped),
     ),
     Stream.runDrain,
   )

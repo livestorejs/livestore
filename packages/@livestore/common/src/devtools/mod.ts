@@ -6,6 +6,7 @@ import * as SessionInfo from './devtools-sessioninfo.ts'
 
 export * from './devtools-messages.ts'
 export * as SessionInfo from './devtools-sessioninfo.ts'
+export * from './unload-gate.ts'
 
 export const DevtoolsMode = Schema.Union([
   Schema.TaggedStruct('node', {

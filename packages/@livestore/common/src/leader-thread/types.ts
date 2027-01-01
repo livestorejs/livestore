@@ -68,6 +68,8 @@ export type DevtoolsOptions =
           node: MeshNode
           persistenceInfo: PersistenceInfoPair
           mode: 'proxy' | 'direct'
+          /** Only needed for leaders running in a page */
+          registerBeforeUnload?: Devtools.RegisterBeforeUnload
         },
         UnknownError,
         Scope.Scope | HttpClient.HttpClient | LeaderThreadCtx
