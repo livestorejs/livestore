@@ -82,6 +82,16 @@ same-origin web path (MessagePort-backed); `proxy` is the hop-routed webmesh
 path used by out-of-process surfaces (Expo devtools). This is the
 web-vs-contrib fork in one flag.
 
+### Page reloads
+
+On `beforeunload`, a web client session sends `Disconnect` and an in-page
+leader (in-memory adapter) closes its devtools channels. Devtools reconnect
+right away, possibly while the old page is still alive. Therefore both leave
+channel requests unanswered for 5s after `beforeunload`
+(`Devtools.makeUnloadGate`), so the next page picks them up. If the page stays
+after all (e.g. the navigation was cancelled), it accepts requests again
+afterwards.
+
 ### Control operations
 
 All state-mutating operations are explicit protocol messages

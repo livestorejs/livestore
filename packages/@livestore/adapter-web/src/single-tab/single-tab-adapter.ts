@@ -41,6 +41,7 @@ import {
 import { BrowserWorker, Opfs, WebError } from '@livestore/utils/effect/browser'
 import { nanoid } from '@livestore/utils/nanoid'
 
+import { registerBeforeUnload } from '../common/before-unload.ts'
 import { loadSqlite3 } from '../web-worker/client-session/sqlite-loader.ts'
 import {
   readPersistedStateDbFromClientSession,
@@ -417,13 +418,7 @@ export const makeSingleTabAdapter =
         origin: globalThis.location?.origin,
         // No webmesh connection in single-tab mode (devtools disabled)
         connectWebmeshNode: () => Effect.void,
-        registerBeforeUnload: (onBeforeUnload) => {
-          if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-            window.addEventListener('beforeunload', onBeforeUnload)
-            return () => window.removeEventListener('beforeunload', onBeforeUnload)
-          }
-          return () => {}
-        },
+        registerBeforeUnload,
       })
 
       return clientSession

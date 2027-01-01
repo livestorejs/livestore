@@ -5,6 +5,16 @@ import { devtoolsProtocolVersion } from '@livestore/common'
 
 /** Reload creates a new document; wait for its replacement store and fixture UI, not navigation alone. */
 export const reloadAppAndWaitForStore = async (page: PW.Page, storeId: string) => {
+  // The old document stays alive until the response arrives. Make this long enough for DevTools to
+  // try to reconnect to it, as this otherwise only happens occasionally.
+  await page.route(
+    page.url(),
+    async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 500))
+      await route.continue()
+    },
+    { times: 1 },
+  )
   await page.reload()
   await page.waitForFunction((id) => globalThis.__debugLiveStore?.[id] !== undefined, storeId)
   await page.locator('.new-todo').waitFor()
