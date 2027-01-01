@@ -43,6 +43,17 @@ For maintainers and contributors:
   collected (job summaries already list the same links), pointed two tutorial
   links at the current docs instead of `dev.docs`, and renamed the compose
   service to `dev` to match livestore-contrib ([#1784](https://github.com/livestorejs/livestore/pull/1784)).
+- **CI without Nix:** Every CI job installs Node, Bun and pnpm directly and runs
+  root `package.json` scripts (`pnpm run lint`, `pnpm run test:unit`, …), the
+  same commands contributors run; task logic moved from devenv into
+  `scripts/tasks/`. `pnpm run lint` is the complete lint gate in both setups,
+  and `mono` runs from any shell. Only the wa-sqlite build still uses Nix
+  ([#1785](https://github.com/livestorejs/livestore/pull/1785)).
+- **One development setup:** devenv is gone. Node 24, Bun (`.bun-version`) and
+  the exact pnpm plus `./scripts/bootstrap.sh` (formerly `bootstrap-minimal.sh`)
+  set up a checkout and enable a pre-commit hook running `pnpm run check`;
+  `pnpm run setup:browsers` installs Chromium for browser tests, and Nix is only
+  needed to rebuild wa-sqlite. Decision 0004 supersedes the two-lane setup.
 
 ## 0.5.1
 

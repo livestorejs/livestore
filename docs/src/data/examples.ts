@@ -11,7 +11,7 @@ import { getExampleDeployment } from '@local/shared'
 // How the assets are (re)generated — all screenshots are 1000w x 700h for a
 // consistent CardGrid layout:
 // - The 3 in-repo web apps (todomvc-react, linearlite, todomvc-sync-cf) are
-//   auto-captured by `devenv tasks run docs:screenshots` (see `../../scripts/screenshots.ts`).
+//   auto-captured by `pnpm run docs:screenshots` (see `../../scripts/screenshots.ts`).
 // - The 3 contrib apps (todomvc-solid, todomvc-custom-elements, cf-chat) live in
 //   the external `livestore-contrib` repo and are NOT runnable from here. They are
 //   manually refreshed from gitbucket until a capture task exists in that repo:

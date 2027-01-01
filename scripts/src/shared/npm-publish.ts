@@ -26,7 +26,7 @@ export const runNpmPublish = Effect.fn('runNpmPublish')(function* (args: readonl
           cwd,
           stdout: 'pipe',
           stderr: 'pipe',
-          env: { DT_PASSTHROUGH: '1', DEVENV_TASK_PASSTHROUGH: '1' },
+          env: { DT_PASSTHROUGH: '1' },
           extendEnv: true,
         }),
         (p) =>

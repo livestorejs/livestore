@@ -9,10 +9,10 @@ Update all NPM dependencies across the entire monorepo using the automated TypeS
 
 ```bash
 # 1. Dry run to preview changes
-direnv exec . mono update-deps --dry-run
+pnpm mono update-deps --dry-run
 
 # 2. Execute updates (Expo constraints applied globally for consistency)
-direnv exec . mono update-deps
+pnpm mono update-deps
 
 # 3. Review changes
 git diff package.json packages/*/package.json examples/*/package.json pnpm-workspace.yaml pnpm-lock.yaml
@@ -29,8 +29,8 @@ git diff package.json packages/*/package.json examples/*/package.json pnpm-works
 --validate        # Run validation after updates (default: true)
 
 # Examples:
-direnv exec . mono update-deps --target patch --dry-run
-direnv exec . mono update-deps --validate false
+pnpm mono update-deps --target patch --dry-run
+pnpm mono update-deps --validate false
 ```
 
 ## Version Constants Update
@@ -108,14 +108,15 @@ After dependency updates, verify these meta-items:
 
 - [ ] `bunx expo install --check` passes for all Expo examples
 - [ ] Version constants updated appropriately
-- [ ] TypeScript build passes: `mono ts`
-- [ ] Linting passes: `devenv tasks run lint:full` (run `devenv tasks run lint:full:fix` if needed)
+- [ ] TypeScript build passes: `pnpm run ts:check`
+- [ ] Linting passes: `pnpm run lint` (run `pnpm run lint:fix` if needed)
 
 ## Troubleshooting
 
-**"Command not found" errors:** Use `direnv exec .` prefix for all commands
+**"Command not found" errors:** Run `./scripts/bootstrap.sh` first, then call
+`mono` as `pnpm mono …` or `scripts/bin/mono …`
 
-**Script execution issues:** Ensure TypeScript builds pass: `direnv exec . mono ts`
+**Script execution issues:** Ensure TypeScript builds pass: `pnpm run ts:check`
 
 **Expo compatibility:** Check [Expo SDK docs](https://docs.expo.dev/versions/latest/) before updating React
 

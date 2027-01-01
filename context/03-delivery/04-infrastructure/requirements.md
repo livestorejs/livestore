@@ -2,7 +2,7 @@
 
 Role: owns which third-party providers and accounts LiveStore depends on, how
 their desired state is declared, and how credentials are handled. Deploy
-*mechanics* stay with [02-release](../02-release/requirements.md) (`LS.DEL.REL-*`);
+_mechanics_ stay with [02-release](../02-release/requirements.md) (`LS.DEL.REL-*`);
 what the docs site must operationally serve stays with
 [04-docs/03-operations](../../04-docs/03-operations/requirements.md); the
 Cloudflare sync-backend design stays with
@@ -14,7 +14,8 @@ node answers "who owns the account and where does its configuration live", not
 
 Builds on the parent [requirements.md](../requirements.md). Grounded in
 `.infra/iac/`, `.github/workflows/` (Namespace-hosted runners, Netlify docs
-deploy, Cloudflare Workers example deploys), and the `dt infra:*` devenv tasks.
+deploy, Cloudflare Workers example deploys), and the `pnpm run infra:*` tasks
+(`scripts/tasks/*-iac.sh`).
 
 These requirements describe the target state. Today only the `livestore-docs`
 Netlify environment variables are declared; the gap is tracked in

@@ -21,17 +21,14 @@ import {
   checkoutStep,
   installNixStep,
   namespaceRunner as namespaceRunnerLabels,
-  pnpmStateSetupStep,
-  prepareCiScriptsStep,
-  preparePinnedDevenvStep,
-  resolveDevenvStep,
 } from './lib/ci-steps.ts'
+import { denoStep, playwrightSteps, pnpmInstallSteps, toolchainSteps, workspacePathStep } from './lib/ci-toolchain.ts'
 import { defineCatalog, type PnpmPackageClosureConfig, type WorkspaceIdentity } from './lib/package-json.ts'
 import type { PnpmSettings } from './lib/pnpm-workspace.ts'
 import { livestoreCurrentPackageNames, type LivestorePackageName } from './repo-topology.ts'
 
 export { githubRuleset, oxfmtConfig, oxlintConfig, tsconfigJson } from './lib/config-files.ts'
-export { runDevenvTasksBefore, nixDiagnosticsArtifactStep } from './lib/ci-steps.ts'
+export { runTask } from './lib/ci-toolchain.ts'
 export { bashShellDefaults, githubWorkflow } from './lib/github-workflow.ts'
 export { packageJson } from './lib/package-json.ts'
 export { pnpmWorkspaceYaml } from './lib/pnpm-workspace.ts'
@@ -284,21 +281,22 @@ export const namespaceRunner = (runId: string, priority: 3 | 6 = 3) =>
   namespaceRunnerLabels({ profile: 'namespace-profile-linux-x86-64', runId, priority })
 
 /**
- * Setup steps for LiveStore CI jobs after checkout: Nix, the read-only `livestore` Cachix cache, the
- * CI helper scripts, the devenv pinned in devenv.lock and job-local pnpm state.
+ * Toolchain CI installs. `.bun-version` is the repository's single Bun pin (the Dockerfile and
+ * `scripts/bootstrap.sh` check against it); Node 24 runs vitest, Playwright, wrangler and npm publishing.
+ */
+export const ciToolchain = {
+  node: '24',
+  bun: readFileSync(new URL('../.bun-version', import.meta.url), 'utf8').trim(),
+} as const
+
+/**
+ * Setup steps for LiveStore CI jobs after checkout: Node, Bun, the exact pnpm, the cached pnpm store,
+ * a frozen install and the workspace binaries on PATH. No Nix: jobs run root package.json scripts.
  */
 export const livestoreSetupStepsAfterCheckout = [
-  installNixStep({
-    extraConf:
-      'extra-substituters = https://cache.nixos.org\nextra-trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=',
-  }),
-  // Copied right after Nix installation so retry-wrapped commands have a stable helper path.
-  prepareCiScriptsStep,
-  cachixCliBuildStep,
-  cachixStep({ name: 'livestore' }),
-  preparePinnedDevenvStep,
-  pnpmStateSetupStep,
-  resolveDevenvStep,
+  ...toolchainSteps(ciToolchain),
+  ...pnpmInstallSteps({ lockfiles: ['pnpm-lock.yaml', 'examples/pnpm-lock.yaml'] }),
+  workspacePathStep(['scripts/bin', 'scripts/node_modules/.bin', 'node_modules/.bin']),
 ] as const
 
 /**
@@ -306,6 +304,28 @@ export const livestoreSetupStepsAfterCheckout = [
  * Use livestoreSetupStepsAfterCheckout if you need a custom checkout step.
  */
 export const livestoreSetupSteps = [checkoutStep(), ...livestoreSetupStepsAfterCheckout] as const
+
+/** Chromium for jobs that drive a browser (Playwright suites, examples, perf, docs diagrams). */
+export const livestorePlaywrightSteps = playwrightSteps({
+  playwrightVersion: sharedCatalog.playwright,
+  installFrom: 'docs',
+})
+
+/** Deno for jobs that deploy docs (the Netlify CLI bundles edge functions with it). */
+export const livestoreDenoStep = denoStep('2.9.8')
+
+/**
+ * Nix with the read-only `livestore` Cachix cache, for the one build that still needs it: wa-sqlite's
+ * Emscripten toolchain (`packages/@livestore/wa-sqlite/flake.nix`).
+ */
+export const livestoreNixSteps = [
+  installNixStep({
+    extraConf:
+      'extra-substituters = https://cache.nixos.org\nextra-trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=',
+  }),
+  cachixCliBuildStep,
+  cachixStep({ name: 'livestore' }),
+] as const
 
 /**
  * OTEL configuration step for Grafana Cloud.

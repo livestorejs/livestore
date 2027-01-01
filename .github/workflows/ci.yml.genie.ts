@@ -5,13 +5,15 @@ import { releaseTopologyPath } from '../../genie/pr-snapshot-paths.ts'
 import {
   bashShellDefaults,
   githubWorkflow,
+  livestoreDenoStep,
+  livestoreNixSteps,
+  livestorePlaywrightSteps,
   livestoreSetupSteps,
   livestoreSetupStepsAfterCheckout,
   namespaceRunner,
-  nixDiagnosticsArtifactStep,
   otelSetupStep,
   repoPnpmOnlyBuiltDependencies,
-  runDevenvTasksBefore,
+  runTask,
 } from '../../genie/repo.ts'
 
 // =============================================================================
@@ -22,6 +24,10 @@ const GITHUB_RUN_ID = '${{ github.run_id }}'
 const PR_HEAD_SHA = '${{ github.event.pull_request.head.sha || github.sha }}'
 // Deploy credentials are never available to pull-request or manual-dispatch runs.
 const DEPLOY_MAIN_IF = "github.event_name == 'push' && github.ref == 'refs/heads/main'"
+const DOCS_LOG_DIR = 'tmp/ci-docs'
+/** Run a docs build phase with a hard timeout, a teed log and a heartbeat under DOCS_LOG_DIR. */
+const ciPhase = (name: string, limit: string, command: string): string =>
+  `scripts/tasks/ci-phase.sh ${DOCS_LOG_DIR} ${name} ${limit} -- ${command}`
 const DLX_ALLOW_BUILD_FLAGS = repoPnpmOnlyBuiltDependencies.map((name) => `--allow-build=${name}`).join(' ')
 const PNPM_ADD_ALLOW_BUILD_FLAGS = repoPnpmOnlyBuiltDependencies.map((name) => `--allow-build=${name}`).join(' ')
 
@@ -43,15 +49,13 @@ const namespaceRunnerConfig = {
   'runs-on': namespaceRunner(GITHUB_RUN_ID),
 }
 
-const withNixDiagnosticsOnFailure = (steps: unknown[]) => [...steps, nixDiagnosticsArtifactStep()]
-
 /** Standard CI job configuration (namespace runner + bash shell) */
 const standardCIJob = (config: { env?: Record<string, string>; if?: string; steps: unknown[]; priority?: 3 | 6 }) => ({
   'runs-on': namespaceRunner(GITHUB_RUN_ID, config.priority),
   if: config.if,
   env: config.env,
   defaults: bashShellDefaults,
-  steps: withNixDiagnosticsOnFailure(config.steps),
+  steps: config.steps,
 })
 
 /** OTEL-enabled CI job with Grafana Cloud export */
@@ -127,10 +131,10 @@ export default githubWorkflow({
       runsOn: 'ubuntu-24.04',
       topologyPath: releaseTopologyPath,
       setupStepsAfterCheckout: livestoreSetupStepsAfterCheckout,
-      packTask: 'release:snapshot:pack:git-sha',
+      packCommand: runTask('release:snapshot:pack'),
     }),
     lint: standardCIJob({
-      steps: [...livestoreSetupSteps, { name: 'Run lint checks', run: runDevenvTasksBefore('lint:full') }],
+      steps: [...livestoreSetupSteps, { name: 'Run lint checks', run: runTask('lint') }],
     }),
 
     'changeset-check': standardCIJob({
@@ -143,24 +147,24 @@ export default githubWorkflow({
         },
         {
           name: 'Check release intent',
-          run: runDevenvTasksBefore('release:changeset:check-pr'),
+          run: runTask('changeset:check-pr'),
           env: {
             CHANGESET_BASE_REF: 'origin/${{ github.base_ref }}',
           },
         },
         {
           name: 'Check changeset bodies',
-          run: runDevenvTasksBefore('release:changeset:check-bodies'),
+          run: runTask('changeset:check-bodies'),
         },
       ],
     }),
 
     'type-check': standardCIJob({
-      steps: [...livestoreSetupSteps, { name: 'Run type-check', run: runDevenvTasksBefore('ts:build') }],
+      steps: [...livestoreSetupSteps, { name: 'Run type-check', run: runTask('ts:check') }],
     }),
 
     'test-unit': standardCIJob({
-      steps: [...livestoreSetupSteps, { name: 'Run unit tests', run: runDevenvTasksBefore('test:unit') }],
+      steps: [...livestoreSetupSteps, { name: 'Run unit tests', run: runTask('test:unit') }],
     }),
 
     // TODO: Remove Cloudflare workaround once upstream issues are resolved:
@@ -179,10 +183,9 @@ export default githubWorkflow({
         otelSetupStep,
         {
           name: 'Run sync-provider tests for ${{ matrix.provider }}',
-          run: runDevenvTasksBefore('test:integration:sync-provider:matrix'),
-          env: { OTEL_STATE_DIR: '', TEST_SYNC_PROVIDER: '${{ matrix.provider }}' },
+          run: runTask('test:sync-provider', '${{ matrix.provider }}'),
+          env: { OTEL_STATE_DIR: '' },
         },
-        nixDiagnosticsArtifactStep(),
       ],
     },
 
@@ -196,11 +199,11 @@ export default githubWorkflow({
       defaults: bashShellDefaults,
       steps: [
         ...livestoreSetupSteps,
+        ...livestorePlaywrightSteps,
         otelSetupStep,
         {
           name: 'Run integration tests',
-          env: { PLAYWRIGHT_SUITE: '${{ matrix.suite }}' },
-          run: runDevenvTasksBefore('test:integration:playwright:suite'),
+          run: runTask('test:playwright', '${{ matrix.suite }}'),
         },
         {
           uses: 'actions/upload-artifact@v4',
@@ -217,11 +220,9 @@ export default githubWorkflow({
           if: `\${{ !cancelled() && ${DEPLOY_MAIN_IF} }}`,
           env: {
             NETLIFY_AUTH_TOKEN: '${{ secrets.NETLIFY_AUTH_TOKEN }}',
-            PLAYWRIGHT_SUITE: '${{ matrix.suite }}',
           },
-          run: runDevenvTasksBefore('test:integration:playwright:upload-trace'),
+          run: runTask('test:playwright:upload-trace', '${{ matrix.suite }}'),
         },
-        nixDiagnosticsArtifactStep(),
       ],
     },
 
@@ -237,17 +238,17 @@ export default githubWorkflow({
           with: { ref: PR_HEAD_SHA },
         },
         ...livestoreSetupStepsAfterCheckout,
+        ...livestorePlaywrightSteps,
         otelSetupStep,
         {
           name: 'Run performance tests',
-          run: runDevenvTasksBefore('test:perf'),
+          run: runTask('test:perf'),
           env: {
             COMMIT_SHA: PR_HEAD_SHA,
             GRAFANA_ENDPOINT: 'https://livestore.grafana.net',
             OTEL_EXPORTER_OTLP_ENDPOINT: 'https://otlp-gateway-prod-us-east-2.grafana.net/otlp',
           },
         },
-        nixDiagnosticsArtifactStep(),
       ],
     },
 
@@ -257,35 +258,37 @@ export default githubWorkflow({
       defaults: bashShellDefaults,
       steps: [
         ...livestoreSetupSteps,
+        ...livestoreNixSteps,
+        ...livestorePlaywrightSteps,
         otelSetupStep,
-        { name: 'Build wa-sqlite', run: runDevenvTasksBefore('test:integration:wa-sqlite:build') },
+        { name: 'Build wa-sqlite', run: runTask('wa-sqlite:build') },
         {
           name: 'Run wa-sqlite tests',
-          run: runDevenvTasksBefore('test:integration:wa-sqlite'),
+          run: runTask('test:integration', 'wa-sqlite'),
           env: {
             COMMIT_SHA: PR_HEAD_SHA,
             GRAFANA_ENDPOINT: 'https://livestore.grafana.net',
             OTEL_EXPORTER_OTLP_ENDPOINT: 'https://otlp-gateway-prod-us-east-2.grafana.net/otlp',
           },
         },
-        nixDiagnosticsArtifactStep(),
       ],
     },
 
     'build-and-deploy-examples-src': {
       ...namespaceRunnerConfig,
       defaults: bashShellDefaults,
-      steps: withNixDiagnosticsOnFailure([
+      steps: [
         ...livestoreSetupSteps,
+        ...livestorePlaywrightSteps,
         {
           name: 'Install examples dependencies',
-          run: runDevenvTasksBefore('examples:install'),
+          run: runTask('examples:install'),
         },
         {
           name: 'Build examples',
-          run: runDevenvTasksBefore('examples:build:src'),
+          run: runTask('examples:build'),
         },
-        { id: 'test-examples', name: 'Test examples', run: runDevenvTasksBefore('examples:test') },
+        { id: 'test-examples', name: 'Test examples', run: runTask('examples:test') },
         {
           name: 'Upload failed example test results',
           if: "${{ failure() && steps.test-examples.outcome == 'failure' }}",
@@ -300,7 +303,7 @@ export default githubWorkflow({
         {
           name: 'Deploy examples to Cloudflare',
           if: DEPLOY_MAIN_IF,
-          run: runDevenvTasksBefore('examples:deploy'),
+          run: runTask('examples:deploy'),
           env: {
             CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
             CLOUDFLARE_ACCOUNT_ID: '${{ secrets.CLOUDFLARE_ACCOUNT_ID }}',
@@ -308,9 +311,9 @@ export default githubWorkflow({
         },
         {
           name: 'Validate hosted example links',
-          run: runDevenvTasksBefore('examples:validate-links'),
+          run: runTask('examples:validate-links'),
         },
-      ]),
+      ],
     },
 
     /**
@@ -325,51 +328,50 @@ export default githubWorkflow({
     'build-deploy-docs': {
       ...namespaceRunnerConfig,
       defaults: bashShellDefaults,
-      steps: withNixDiagnosticsOnFailure([
+      steps: [
         ...livestoreSetupSteps,
-        // Restore the monolithic docs build once the hang's root cause is fixed and diagnostics are removed.
-        // { name: 'Build docs', run: runDevenvTasksBefore('docs:build:api') },
-        // Temporary phase split and hard timeouts for docs CI hang triage; remove once the root cause is fixed.
+        // Diagram rendering drives Chromium through Puppeteer; deploying bundles edge functions with Deno.
+        ...livestorePlaywrightSteps,
+        livestoreDenoStep,
+        // Restore the monolithic docs build once the hang's root cause is fixed and diagnostics are removed:
+        // { name: 'Build docs', run: runTask('docs:build', '--api-docs') },
+        // Temporary phase split, hard timeouts and heartbeats for docs CI hang triage; remove once fixed.
         {
           name: 'Build docs snippets',
-          run: runDevenvTasksBefore('docs:build:phase:snippets'),
+          run: ciPhase('snippets', '20m', 'mono docs snippets build'),
         },
-        // Temporary diagnostics step for docs CI hang triage; remove once the root cause is fixed.
         {
           name: 'Build docs diagrams',
-          run: runDevenvTasksBefore('docs:build:phase:diagrams'),
+          run: ciPhase('diagrams', '20m', 'mono docs diagrams build'),
         },
-        // Temporary heartbeat/process logging for Astro build visibility; remove once the root cause is fixed.
         {
           name: 'Build Astro docs bundle',
-          run: runDevenvTasksBefore('docs:build:phase:astro'),
+          run: ciPhase('astro-build', '20m', 'mono docs build --api-docs --skip-deps'),
         },
-        // Temporary failure-time process dump for docs CI hang triage; remove once the root cause is fixed.
         {
           name: 'Collect docs build diagnostics on failure',
           if: '${{ failure() }}',
-          run: runDevenvTasksBefore('docs:build:diagnostics'),
+          run: `scripts/tasks/ci-diagnostics.sh ${DOCS_LOG_DIR}`,
         },
-        // Temporary artifact upload for docs CI diagnostics; remove once the root cause is fixed.
         {
           name: 'Upload docs build logs',
           if: '${{ always() }}',
           uses: 'actions/upload-artifact@v4',
           with: {
             name: 'docs-build-logs',
-            path: 'tmp/ci-docs/',
+            path: `${DOCS_LOG_DIR}/`,
             'retention-days': 14,
           },
         },
         {
           name: 'Deploy docs',
           if: DEPLOY_MAIN_IF,
-          run: runDevenvTasksBefore('docs:deploy'),
+          run: runTask('docs:deploy'),
           env: {
             NETLIFY_AUTH_TOKEN: '${{ secrets.NETLIFY_AUTH_TOKEN }}',
           },
         },
-      ]),
+      ],
     },
 
     // TODO(#1183): Disable notify job until root cause is fixed.

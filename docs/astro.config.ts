@@ -94,8 +94,15 @@ const docsRedirects = Object.fromEntries([
 
   ...docsRedirect('/contributing/contributing', '/sustainable-open-source/contributing/info'),
   ...docsRedirect('/contributing/docs', '/sustainable-open-source/contributing/docs'),
-  ...docsRedirect('/contributing/monorepo', '/sustainable-open-source/contributing/full-setup'),
-  ...docsRedirect('/sustainable-open-source/contributing/monorepo', '/sustainable-open-source/contributing/full-setup'),
+  ...docsRedirect('/contributing/monorepo', '/sustainable-open-source/contributing/minimal-setup'),
+  ...docsRedirect(
+    '/sustainable-open-source/contributing/monorepo',
+    '/sustainable-open-source/contributing/minimal-setup',
+  ),
+  ...docsRedirect(
+    '/sustainable-open-source/contributing/full-setup',
+    '/sustainable-open-source/contributing/minimal-setup',
+  ),
 ]) satisfies Record<string, string | { status: 302; destination: string }>
 
 const site = resolveDocsSiteUrl(process.env, port)

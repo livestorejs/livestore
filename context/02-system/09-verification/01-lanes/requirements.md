@@ -20,7 +20,7 @@ workflows) are owned by `../../../03-delivery/`.
   Adopted 2026-07-16 (interview); not met — see
   [.delta/DELTA-001-zero-test-packages.md](./.delta/DELTA-001-zero-test-packages.md).
 - **LS.SYS.VER.LANE-R03 Lane↔CI mapping:** The lane table maps each lane to
-  exactly one `mono test`/devenv command, and the table stays in sync with
+  exactly one `mono test`/`pnpm run` command, and the table stays in sync with
   the CI job decomposition. Adopted 2026-07-16 (interview); not met — see
   [.delta/DELTA-002-lane-ci-mismatches.md](./.delta/DELTA-002-lane-ci-mismatches.md).
 - **LS.SYS.VER.LANE-R04 Honest gates:** A required check reports success only

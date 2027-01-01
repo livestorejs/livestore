@@ -84,10 +84,10 @@ entry, and none are type errors — see
 
 Two properties keep a quarantine from becoming permanent and invisible:
 
-- **Expiry.** The `quarantine:check` task fails once an entry's `expires` date
-  passes, forcing a renew-or-remove decision. It runs via `lint:full`, which the
-  `lint` CI job invokes on every pull request, and via `check:quick` /
-  `check:all` locally. A malformed date counts as expired.
+- **Expiry.** A unit test (`scripts/src/shared/test-policy.test.ts`) fails once
+  an entry's `expires` date passes, forcing a renew-or-remove decision. It runs
+  in the unit lane: the `test-unit` CI job on every pull request, and
+  `pnpm run test:unit` locally. A malformed date also fails it.
 - **Distinguishable signal.** A tolerated failure appends a line to the job
   summary naming the target, reason, issue, and expiry, and emits a matching
   `::warning::` annotation. Failing to announce fails the run: tolerating a

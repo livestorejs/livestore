@@ -41,7 +41,7 @@ If you’d like to learn more about how LiveStore works under the hood, feel fre
 
 ## Contributing
 
-Contributions are welcome. Start with the [contributing guide](https://github.com/livestorejs/livestore/blob/main/CONTRIBUTING.md), then set up the repository with the [Minimal Setup](https://dev.docs.livestore.dev/sustainable-open-source/contributing/minimal-setup/), which covers most TypeScript contributions without Nix.
+Contributions are welcome. Start with the [contributing guide](https://github.com/livestorejs/livestore/blob/main/CONTRIBUTING.md), then set up the repository with the [Development Setup](https://dev.docs.livestore.dev/sustainable-open-source/contributing/minimal-setup/) (Node.js, Bun and pnpm).
 
 ## License
 

@@ -132,7 +132,7 @@ automation and then validated by CI before auto-merge.
 
 Alongside `release/release-plan.json`, the release PR generator extracts
 reviewable `CHANGELOG.md` content into `release/release-notes.md` via the
-`release:notes:extract` task (which calls
+`pnpm run release:notes` task (which calls
 `mono release extract-release-notes`). Stable releases use the exact promoted
 version section. Prereleases use `Unreleased`, because they intentionally
 preserve pending Changesets and therefore do not promote that content to an
@@ -163,9 +163,10 @@ Release plans are validated against the npm dist-tag before dry-run or publish:
 
 The release-plan PR validates the exact work that will run after merge:
 
-- `release:stable:dryrun` dry-runs npm publishing for the LiveStore package set.
-- `release:devtools-artifact:repack-dryrun:no-install` verifies and repacks the
-  public DevTools artifact for the same LiveStore version without publishing it.
+- `pnpm run release:stable:dryrun` dry-runs npm publishing for the LiveStore
+  package set.
+- `pnpm run devtools-artifact:repack --dry-run` verifies and repacks the public
+  DevTools artifact for the same LiveStore version without publishing it.
 
 After merge to `main`, the push-triggered workflow runs this containment chain:
 
@@ -387,13 +388,15 @@ an orphan Chromium child that keeps the parent Bun/Node process alive
 indefinitely. See [#1279](https://github.com/livestorejs/livestore/issues/1279)
 for the original incident.
 
-The deploy is split into three phases, each run as a separate
-`docs:deploy:prod:phase:*` Nix task. Every phase wraps its mono invocation with
-`timeout --signal=TERM --kill-after=2m N`, so the OS reaps the entire process
-group (including orphan Chromium) regardless of what the Effect-level handler
-is doing. A background heartbeat writes `[docs-prod-heartbeat] <iso8601>
-<pgrep-output>` every 30–60 s to keep CI logs anchored to wall-clock and to
-make hangs greppable in retrospect.
+The deploy is split into three phases, each run as a separate workflow step
+through `scripts/tasks/ci-phase.sh <log-dir> <name> <timeout> -- <command>`.
+The helper wraps the mono invocation with
+`timeout --signal=TERM --kill-after=2m <timeout>`, so the OS reaps the entire
+process group (including orphan Chromium) regardless of what the Effect-level
+handler is doing. A background heartbeat writes `[heartbeat] <iso8601> <name>
+still running` plus matching processes every minute to
+`<name>-heartbeat.log`, to keep CI logs anchored to wall-clock and to make
+hangs greppable in retrospect.
 
 Under "Option A" the former `snippets`/`diagrams`/`astro`/`upload` phases collapse
 into a single `build-deploy` phase: `netlify deploy --build` runs the full
@@ -402,11 +405,11 @@ plus serverless + edge bundling) and the upload in one bounded step. The build
 still spawns Chromium for mermaid, so the `timeout(1)` wrapper around this one
 phase remains the orphan-Chromium backstop.
 
-| Phase          | Task                                  | Purpose                                                                                             |
-| -------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `build-deploy` | `docs:deploy:prod:phase:build-deploy` | `mono docs deploy --prod --step=upload` (runs `netlify deploy --build`), writes `deploy-state.json` |
-| `verify`       | `docs:deploy:prod:phase:verify`       | `mono docs deploy --prod --step=verify`, posts job summary                                          |
-| `purge`        | `docs:deploy:prod:phase:purge`        | `mono docs deploy --prod --step=purge`, purges Netlify CDN                                          |
+| Phase          | `ci-phase.sh` name and timeout | Purpose                                                                                             |
+| -------------- | ------------------------------ | --------------------------------------------------------------------------------------------------- |
+| `build-deploy` | `01-build-deploy`, 25 min      | `mono docs deploy --prod --step=upload` (runs `netlify deploy --build`), writes `deploy-state.json` |
+| `verify`       | `05-verify`, 10 min            | `mono docs deploy --prod --step=verify`, posts job summary                                          |
+| `purge`        | `06-purge`, 10 min             | `mono docs deploy --prod --step=purge`, purges Netlify CDN                                          |
 
 The `build-deploy` phase writes Netlify identifiers to `tmp/ci-docs-prod/deploy-state.json`
 so `verify` and `purge` can run as independent processes (and independent Actions
@@ -453,7 +456,7 @@ tooling changes.
 Create a release plan:
 
 ```bash
-LIVESTORE_NPM_TAG=latest devenv tasks run release:changeset:version
+LIVESTORE_NPM_TAG=latest pnpm run changeset:version
 ```
 
 This is the local equivalent of the workflow-dispatch release PR generator.
@@ -461,17 +464,14 @@ This is the local equivalent of the workflow-dispatch release PR generator.
 Dry-run the package publish:
 
 ```bash
-CI=1 devenv tasks run release:stable:dryrun
+CI=1 pnpm run release:stable:dryrun
 ```
 
 Dry-run the DevTools artifact repack for the planned version:
 
 ```bash
-CI=1 LIVESTORE_RELEASE_VERSION=0.4.0 devenv tasks run release:devtools-artifact:repack-dryrun
+CI=1 LIVESTORE_RELEASE_VERSION=0.4.0 pnpm run devtools-artifact:repack --dry-run
 ```
-
-Use `release:devtools-artifact:repack-dryrun:no-install` only when setup has
-already run in the same CI job or local shell.
 
 ## DevTools artifact contract
 
@@ -533,7 +533,7 @@ release:
 1. Update `release/devtools-artifact.json` to the new public metadata and
    tarball URLs.
 2. Include the tarball SHA-256 when available.
-3. Run `CI=1 devenv tasks run release:devtools-artifact:verify`.
+3. Run `CI=1 pnpm run devtools-artifact:verify`.
 4. Run the release e2e scenarios against the current LiveStore branch and
    DevTools build id.
 5. Add the schemaVersion 2 certification entry only after e2e passes.

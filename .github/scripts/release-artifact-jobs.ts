@@ -1,5 +1,5 @@
 import { releaseTopologyPath } from '../../genie/pr-snapshot-paths.ts'
-import { bashShellDefaults, livestoreSetupSteps, runDevenvTasksBefore } from '../../genie/repo.ts'
+import { bashShellDefaults, livestoreSetupSteps, runTask } from '../../genie/repo.ts'
 
 // The complete credentialed surface. Artifact contents are data, never executable code.
 const publishShell = `set -euo pipefail
@@ -120,7 +120,7 @@ echo "RELEASE_CANDIDATE_VERSION=$version" >> "$GITHUB_ENV"
 echo "RELEASE_CANDIDATE_NPM_TAG=$npm_tag" >> "$GITHUB_ENV"
 echo "RELEASE_ARTIFACT_DIR=$RUNNER_TEMP/release-artifact" >> "$GITHUB_ENV"`,
         },
-        { name: 'Build and pack core packages', run: runDevenvTasksBefore('release:artifact:pack') },
+        { name: 'Build and pack core packages', run: runTask('release:artifact:pack') },
         {
           // Core setup must generate the default version first. Its pack command owns
           // the writable version override; DevTools selects its version only afterward.
@@ -132,7 +132,7 @@ echo "LIVESTORE_NPM_TAG=$RELEASE_CANDIDATE_NPM_TAG" >> "$GITHUB_ENV"`,
           ? [
               {
                 name: 'Certify DevTools artifact liveness',
-                run: runDevenvTasksBefore('release:devtools-artifact:certify-liveness:no-install'),
+                run: runTask('devtools-artifact:certify-liveness'),
               },
               {
                 uses: 'actions/upload-artifact@v4',
@@ -148,7 +148,7 @@ echo "LIVESTORE_NPM_TAG=$RELEASE_CANDIDATE_NPM_TAG" >> "$GITHUB_ENV"`,
           : []),
         {
           name: 'Pack DevTools without publishing',
-          run: runDevenvTasksBefore('release:devtools-artifact:pack:no-install'),
+          run: runTask('devtools-artifact:repack'),
           env: { LIVESTORE_DEVTOOLS_OUT_DIR: '${{ runner.temp }}/devtools-repack' },
         },
         {

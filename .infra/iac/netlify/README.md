@@ -43,14 +43,15 @@ Only the Mixedbread **API key** is a real secret; it is injected at runtime and
 never hardcoded. The vector store id is an opaque, non-secret identifier
 hardcoded as a default (the API key is the actual gate).
 
-| TF variable                   | Source                                                                                              |
-| ----------------------------- | --------------------------------------------------------------------------------------------------- |
-| `netlify_api_token`           | Existing Netlify CLI login at `~/.config/netlify/config.json` (or `NETLIFY_AUTH_TOKEN`)             |
-| `mxbai_api_key`               | 1Password: `op://ialr3ed3depgv523r3bqojsyjq/6lpbvcuq6mdasuheabe3ms7rdm/djua6eaktvatttoxnu6e6qsqai`  |
-| `state_encryption_passphrase` | 1Password: `op://LiveStore/livestore-tofu-state-encryption/password`                                |
-| `mxbai_vector_store_id`       | Hardcoded non-secret default: the **production** store `fff51624-…` (no override needed)              |
+| TF variable                   | Source                                                                                             |
+| ----------------------------- | -------------------------------------------------------------------------------------------------- |
+| `netlify_api_token`           | Existing Netlify CLI login at `~/.config/netlify/config.json` (or `NETLIFY_AUTH_TOKEN`)            |
+| `mxbai_api_key`               | 1Password: `op://ialr3ed3depgv523r3bqojsyjq/6lpbvcuq6mdasuheabe3ms7rdm/djua6eaktvatttoxnu6e6qsqai` |
+| `state_encryption_passphrase` | 1Password: `op://LiveStore/livestore-tofu-state-encryption/password`                               |
+| `mxbai_vector_store_id`       | Hardcoded non-secret default: the **production** store `fff51624-…` (no override needed)           |
 
-The devenv tasks read these via `op-proxy` (or pre-set `TF_VAR_*` / env in CI).
+`pnpm run infra:netlify` (`scripts/tasks/netlify-iac.sh`) reads these via
+`op-proxy` (or pre-set `TF_VAR_*` / env in CI).
 
 ## State backend — encrypted, committed
 
@@ -70,7 +71,7 @@ additionally encrypted as defence in depth against a future mistake:
 
 **When does state have to move?** Not on a schedule — on a trigger. The moment a
 resource is declared whose state would carry secret material, state must leave
-the repository *first*, because a commit cannot be retracted. Until then a
+the repository _first_, because a commit cannot be retracted. Until then a
 committed, secret-free state is fine and gives shared ownership for free.
 
 The intended destination is a Cloudflare R2 (`backend "s3"`) bucket. R2 is not
@@ -85,7 +86,7 @@ swap `backend "local"` for `backend "s3"` in `versions.tf` (keep the
 ## Adopting the live resources (import, not recreate)
 
 Both env vars were already live on the site. They were **imported** into state
-(import id format `<team_id>:<site_id>:<KEY>`), so OpenTofu now *owns* them
+(import id format `<team_id>:<site_id>:<KEY>`), so OpenTofu now _owns_ them
 without recreating anything:
 
 ```bash
@@ -111,12 +112,12 @@ live resources without modifying them.
 
 ## Commands
 
-Run from the repo root via devenv tasks (secrets auto-injected via op-proxy):
+Run from the repo root with `tofu` on `PATH` (secrets injected via op-proxy):
 
 ```bash
-dt infra:netlify:plan          # read-only; shows the diff, exits 0
-dt infra:netlify:drift-check   # same plan, but drift exits non-zero (used by CI)
-dt infra:netlify:apply         # only after plan shows the intended diff
+pnpm run infra:netlify plan          # read-only; shows the diff, exits 0
+pnpm run infra:netlify drift-check   # same plan, but drift exits non-zero (used by CI)
+pnpm run infra:netlify apply         # only after plan shows the intended diff
 ```
 
 Drift is checked automatically by `.github/workflows/infra-drift.yml` on a
