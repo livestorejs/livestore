@@ -49,6 +49,15 @@ channel incarnations (`?.()` guards). Handlers must stay idempotent under
 duplicate delivery (LS.SYS.DT-R07). Moving dedup into the webmesh layer is
 a code TODO.
 
+### WebSocket encoding
+
+Message payloads may contain values JSON can't represent (e.g. `undefined`,
+`Uint8Array`, `Set`, `Option`). WebSocket edges carry them in a separate
+optional frame field next to the JSON payload and restore them on the receiving
+side (`webmesh/src/websocket-payload.ts`). Payloads without such values are
+encoded without the field, and peers which don't know it ignore it, as the
+DevTools UI ships its own copy of webmesh.
+
 ### Versioning and compatibility
 
 - Two version fields: `liveStoreVersion` (required on every message,
