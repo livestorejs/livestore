@@ -18,6 +18,10 @@ Install the development build with `npm install @livestore/livestore@dev`.
   artifact's version. Stable releases use the `LiveStore Devtools` name.
   Prereleases use `LiveStore Devtools (Dev Build)` and retain their full version in `version_name`
   ([#1744](https://github.com/livestorejs/livestore/pull/1744)).
+- **React:** A query read by several components stays live for the others when one
+  of them switches to a different query. Previously the switch released the query
+  twice, which could dispose it while it was still in use
+  ([#1769](https://github.com/livestorejs/livestore/pull/1769)).
 
 ### Changed
 

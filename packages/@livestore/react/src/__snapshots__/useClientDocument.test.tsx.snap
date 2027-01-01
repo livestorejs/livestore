@@ -410,6 +410,68 @@ exports[`useClientDocument > otel > should update the data based on component ke
             },
           ],
         },
+        {
+          "_name": "LiveStore:useClientDocument:UserInfo:u2",
+          "attributes": {
+            "firstStackInfo": "{"frames":[{"name":"Store.store.useClientDocument","filePath":"__REPLACED_FOR_SNAPSHOT__"},{"name":"useClientDocument","filePath":"__REPLACED_FOR_SNAPSHOT__"}]}",
+            "label": "SELECT * FROM 'UserInfo' WHERE id = ?",
+          },
+          "children": [
+            {
+              "_name": "sql-in-memory-select",
+              "attributes": {
+                "sql.cached": false,
+                "sql.query": "SELECT 1 FROM 'UserInfo' WHERE id = ?",
+                "sql.rowsCount": 1,
+              },
+            },
+            {
+              "_name": "db:SELECT * FROM 'UserInfo' WHERE id = ?",
+              "attributes": {
+                "livestore.debugRefreshReason": "useQuery:initial-run:UserInfo.get:u2",
+                "sql.query": "SELECT * FROM 'UserInfo' WHERE id = ?",
+                "sql.rowsCount": 1,
+              },
+              "children": [
+                {
+                  "_name": "sql-in-memory-select",
+                  "attributes": {
+                    "sql.cached": false,
+                    "sql.query": "SELECT * FROM 'UserInfo' WHERE id = ?",
+                    "sql.rowsCount": 1,
+                  },
+                },
+              ],
+            },
+            {
+              "_name": "LiveStore.subscribe",
+              "attributes": {
+                "label": "UserInfo.get:u2",
+                "queryLabel": "UserInfo.get:u2",
+              },
+              "children": [
+                {
+                  "_name": "db:SELECT * FROM 'UserInfo' WHERE id = ?",
+                  "attributes": {
+                    "livestore.debugRefreshReason": "subscribe-initial-run:UserInfo.get:u2",
+                    "sql.query": "SELECT * FROM 'UserInfo' WHERE id = ?",
+                    "sql.rowsCount": 1,
+                  },
+                  "children": [
+                    {
+                      "_name": "sql-in-memory-select",
+                      "attributes": {
+                        "sql.cached": true,
+                        "sql.query": "SELECT * FROM 'UserInfo' WHERE id = ?",
+                        "sql.rowsCount": 1,
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
       ],
     },
   ],

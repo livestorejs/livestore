@@ -23,8 +23,9 @@ Draft.
 resource pattern behind LS.SYS.INT.REACT-R03: caches are bucketed in a
 module `WeakMap` keyed by Store instance (fresh bucket after store dispose,
 issue #1186), rc increments in `useMemo` and decrements in the `useEffect`
-cleanup, and a `didDisposeInMemo` flag reconciles StrictMode's double
-`useMemo` invocation with in-render key changes.
+cleanup, or in `useMemo` when the key changes. A `didReleaseInMemo` flag keeps
+that cleanup from releasing the previous key a second time, and reconciles
+StrictMode's double `useMemo` invocation with in-render key changes.
 
 **Maturity: experimental** — `experimental/` (`LiveList`) provides a
 virtualized list component driven by live queries; API unstable.
