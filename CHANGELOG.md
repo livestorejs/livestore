@@ -803,10 +803,9 @@ See the [S2 sync provider docs](https://dev.docs.livestore.dev/reference/syncing
 - **Event deprecation support:** Mark entire events or individual fields as deprecated to guide schema evolution. When deprecated events are committed or deprecated fields have values, a warning is logged via Effect's logging system to help teams migrate away from legacy patterns (#956).
 
   ```typescript
-  import { Schema } from 'effect'
-
-  import { deprecated } from '@livestore/common/schema'
   import { Events } from '@livestore/livestore'
+  import { Schema } from 'effect'
+  import { deprecated } from '@livestore/common/schema'
 
   // Field-level deprecation
   const todoUpdated = Events.synced({
@@ -1066,7 +1065,6 @@ Open issues:
 
   // schema.ts
   import { DbSchema, makeSchema } from '@livestore/livestore'
-
   import * as mutations from './mutations.js'
 
   const todos = DbSchema.table('todos', {
@@ -1103,7 +1101,6 @@ Open issues:
 
   // schema.ts
   import { makeSchema, Schema, State } from '@livestore/livestore'
-
   import * as events from './events.js'
 
   const todos = State.SQLite.table({
