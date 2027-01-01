@@ -81,6 +81,7 @@ Vitest.describe('websocket-edge', () => {
     ['bigint', { id: 12345678901234567890n }],
     ['non-finite numbers', [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]],
     ['nested collections', new Set([new Map([['k', [new Set([undefined, new Uint8Array([1])])]]])])],
+    ['key with lone surrogate', { '\ud800': { value: undefined, bytes: new Uint8Array([1]) } }],
     ['plain JSON', { a: [1, 'b', null, { c: true }] }],
   ])('should preserve payload: %s', ([, payload], test) =>
     Effect.gen(function* () {
@@ -97,8 +98,10 @@ Vitest.describe('websocket-edge', () => {
 
   Vitest.live('should keep `__proto__` keys as data', (test) =>
     Effect.gen(function* () {
-      const payload = JSON.parse('{"__proto__":{"polluted":true}}')
-      payload.other = undefined
+      const payload = Object.fromEntries([
+        ['__proto__', { polluted: true }],
+        ['other', undefined],
+      ])
       const received = yield* roundtrip(payload)
       expect(Object.keys(received).toSorted()).toEqual(['__proto__', 'other'])
       expect(received.polluted).toBeUndefined()
@@ -120,10 +123,14 @@ Vitest.describe('websocket-edge', () => {
       }).pipe(Vitest.withTestCtx(test)),
     )
 
-    Vitest.live('should be able to read frames with non-JSON values like before', (test) =>
+    Vitest.live('should be able to read the JSON part of frames with non-JSON values', (test) =>
       Effect.gen(function* () {
-        const encoded = yield* Schema.encodeEffect(MessageBinary)(message({ a: 1, batchId: undefined }))
-        expect(yield* Schema.decodeEffect(LegacyMessageBinary)(encoded)).toStrictEqual(message({ a: 1 }))
+        const encoded = yield* Schema.encodeEffect(MessageBinary)(
+          message({ a: 1, batchId: undefined, metadata: Option.some(1) }),
+        )
+        expect(yield* Schema.decodeEffect(LegacyMessageBinary)(encoded)).toStrictEqual(
+          message({ a: 1, metadata: { _id: 'Option', _tag: 'Some', value: 1 } }),
+        )
       }).pipe(Vitest.withTestCtx(test)),
     )
 

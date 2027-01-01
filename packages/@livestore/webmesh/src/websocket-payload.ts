@@ -1,5 +1,8 @@
 import { Option, Schema } from '@livestore/utils/effect'
 
+/** Encoded as JSON text as the binary format would change keys with lone surrogates. */
+const path = Schema.fromJsonString(Schema.Array(Schema.String))
+
 /**
  * `SchemaBinary` writes untyped fields as JSON, which silently drops or changes values such as
  * `undefined` keys, `Uint8Array` or `Set`. Packets carry payloads which are only known to the
@@ -9,8 +12,6 @@ import { Option, Schema } from '@livestore/utils/effect'
  * Keeping them in a separate field (rather than marking them inside of the payload) means payloads
  * can't collide with markers, and peers which don't know the field yet still read the JSON payload.
  */
-const path = Schema.Array(Schema.String)
-
 export const NonJsonValue = Schema.Union([
   Schema.TaggedStruct('Undefined', { path }),
   Schema.TaggedStruct('Bytes', { path, bytes: Schema.Uint8Array }),
@@ -21,6 +22,7 @@ export const NonJsonValue = Schema.Union([
   Schema.TaggedStruct('Date', { path }),
   Schema.TaggedStruct('BigInt', { path }),
   /** `NaN`, `Infinity` and `-Infinity` */
+  // @effect-diagnostics-next-line schemaNumber:off
   Schema.TaggedStruct('NonFinite', { path, value: Schema.Number }),
 ])
 export type NonJsonValue = typeof NonJsonValue.Type
@@ -28,61 +30,69 @@ export type NonJsonValue = typeof NonJsonValue.Type
 /** Splits a value into its JSON part and the values JSON can't represent (parents before children). */
 export const splitPayload = (value: unknown): { json: unknown; nonJson: ReadonlyArray<NonJsonValue> } => {
   const nonJson: NonJsonValue[] = []
+  const keys: string[] = []
 
-  const visit = (value: unknown, path: ReadonlyArray<string>): unknown => {
-    const visitItems = (items: ReadonlyArray<unknown>) => items.map((item, index) => visit(item, [...path, `${index}`]))
+  const visitChild = (key: string, child: unknown): unknown => {
+    keys.push(key)
+    const json = visit(child)
+    keys.pop()
+    return json
+  }
+  const visitItems = (items: ReadonlyArray<unknown>) => items.map((item, index) => visitChild(`${index}`, item))
 
+  const visit = (value: unknown): unknown => {
     if (value === undefined) {
-      nonJson.push({ _tag: 'Undefined', path })
+      nonJson.push({ _tag: 'Undefined', path: [...keys] })
       return null
     }
     if (typeof value === 'bigint') {
-      nonJson.push({ _tag: 'BigInt', path })
+      nonJson.push({ _tag: 'BigInt', path: [...keys] })
       return value.toString()
     }
     if (typeof value === 'number' && Number.isFinite(value) === false) {
-      nonJson.push({ _tag: 'NonFinite', path, value })
+      nonJson.push({ _tag: 'NonFinite', path: [...keys], value })
       return null
     }
     if (typeof value !== 'object' || value === null) return value
     if (value instanceof Uint8Array) {
-      nonJson.push({ _tag: 'Bytes', path, bytes: value })
+      nonJson.push({ _tag: 'Bytes', path: [...keys], bytes: value })
       return null
     }
     if (value instanceof Date) {
-      nonJson.push({ _tag: 'Date', path })
+      nonJson.push({ _tag: 'Date', path: [...keys] })
       return value.toJSON()
     }
     if (value instanceof Set) {
-      nonJson.push({ _tag: 'Set', path })
+      nonJson.push({ _tag: 'Set', path: [...keys] })
       return visitItems([...value])
     }
     if (value instanceof Map) {
-      nonJson.push({ _tag: 'Map', path })
+      nonJson.push({ _tag: 'Map', path: [...keys] })
       return visitItems([...value])
     }
     if (Option.isOption(value) === true) {
+      // The JSON part has the shape of `Option.toJSON`
       if (Option.isNone(value) === true) {
-        nonJson.push({ _tag: 'None', path })
-        return null
+        nonJson.push({ _tag: 'None', path: [...keys] })
+        return { _id: 'Option', _tag: 'None' }
       }
-      nonJson.push({ _tag: 'Some', path })
-      return visit(value.value, path)
+      nonJson.push({ _tag: 'Some', path: [...keys] })
+      return { _id: 'Option', _tag: 'Some', value: visitChild('value', value.value) }
     }
     if (Array.isArray(value) === true) return visitItems(value)
-    // Objects with their own JSON representation keep it
+    // Leave values with their own JSON representation to JSON
     if ('toJSON' in value && typeof value.toJSON === 'function') return value
 
     const entries: [string, unknown][] = []
     for (const [key, child] of Object.entries(value)) {
-      const json = visit(child, [...path, key])
+      const json = visitChild(key, child)
       // Same as JSON: Peers which don't know about `nonJson` should see a missing key, not `null`
       if (child !== undefined) entries.push([key, json])
     }
     return Object.fromEntries(entries)
   }
 
-  return { json: visit(value, []), nonJson }
+  return { json: visit(value), nonJson }
 }
 
 /** Inverse of {@link splitPayload}. Takes ownership of `json`. */
@@ -127,7 +137,7 @@ const restoreValue = (entry: NonJsonValue, json: any): unknown => {
     case 'Map':
       return new Map(json)
     case 'Some':
-      return Option.some(json)
+      return Option.some(json.value)
     case 'None':
       return Option.none()
     case 'Date':

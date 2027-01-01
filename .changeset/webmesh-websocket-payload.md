@@ -2,4 +2,4 @@
 '@livestore/webmesh': patch
 ---
 
-Preserve `undefined`, binary data, sets, maps, options and other non-JSON values in packets sent over WebSocket edges, so DevTools can discover sessions of non-browser apps again (#1787).
+Preserve `undefined`, `Uint8Array`, `Set`, `Map`, `Option`, `Date`, `bigint` and non-finite numbers in packets sent over WebSocket edges. DevTools can discover sessions of non-browser apps once both sides use this version, including the webmesh copy in the DevTools artifact (#1787).
