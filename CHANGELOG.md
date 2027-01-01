@@ -18,6 +18,11 @@ Install the development build with `npm install @livestore/livestore@dev`.
   artifact's version. Stable releases use the `LiveStore Devtools` name.
   Prereleases use `LiveStore Devtools (Dev Build)` and retain their full version in `version_name`
   ([#1744](https://github.com/livestorejs/livestore/pull/1744)).
+- **Cloudflare sync:** A WebSocket dropped for an unanswered ping now fails the
+  requests that were open on it, so live pulls and pushes are made again on the
+  socket that replaces it. Previously they waited until a page reload: the client
+  received no further events, and its own commits stayed pending
+  ([#1725](https://github.com/livestorejs/livestore/issues/1725)).
 
 ### Changed
 
