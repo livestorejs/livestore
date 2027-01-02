@@ -515,6 +515,18 @@ test('generated promotion workflow is anchored to trusted main', async () => {
   assert.match(workflow.slice(validateStart, attestStart), /\.head\.ref == \$head_branch/)
   assert.match(workflow.slice(validateStart, attestStart), /\.head\.sha == \$head_sha/)
   assert.doesNotMatch(workflow.slice(validateStart, attestStart), /\.pull_requests\[0\]/)
+  // A CI run without an open, non-draft PR is skipped: every later step and job needs the identity.
+  const validate = workflow.slice(validateStart, attestStart)
+  assert.match(
+    validate,
+    /if \[ "\$matching_count" = 0 \]; then\s+echo [^\n]+\s+exit 0\s+fi\s+test "\$matching_count" = 1/,
+  )
+  const laterSteps = validate.slice(findStep(validate, 'Checkout trusted validator only')).split(/\n {6}- /)
+  assert.equal(laterSteps.length, 5)
+  for (const step of laterSteps) assert.match(step, /\n {8}if: steps\.identity\.outputs\.pr-number != ''\n/)
+  for (const job of [workflow.slice(attestStart, authorizeStart), workflow.slice(authorizeStart, publishStart)]) {
+    assert.match(job, /\n {4}if: needs\.validate-pr-snapshot\.outputs\.pr-number != ''\n/)
+  }
   assert.match(workflow, /validated-pr-snapshot-.*release-run-attempt/)
   assert.match(workflow, /promotion-pr-snapshot-.*promotion-attempt/)
 

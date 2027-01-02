@@ -37,6 +37,9 @@ const emittedPrSnapshotValidatorTestPath = '.github/scripts/pr-snapshot-artifact
 /** Node runtime for the validator and the npm trusted-publishing client. */
 const nodeVersion = '24.15.0'
 
+/** A workflow-run candidate without an open, non-draft PR ends the job early and leaves this output empty. */
+const hasSnapshotIdentity = "steps.identity.outputs.pr-number != ''"
+
 /**
  * Job id of the pack job, and the label granting a fork pull request publishing trust.
  *
@@ -379,7 +382,12 @@ if [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
   matching_prs=$(jq --arg head_repository "$run_head_repository" --arg head_branch "$run_head_branch" --arg head_sha "$run_head_sha" \
     '[.[][] | select(.draft == false and .base.ref == "main" and .head.repo.full_name == $head_repository and .head.ref == $head_branch and .head.sha == $head_sha)]' \
     <<<"$prs_json")
-  test "$(jq 'length' <<<"$matching_prs")" = 1
+  matching_count=$(jq 'length' <<<"$matching_prs")
+  if [ "$matching_count" = 0 ]; then
+    echo "No open, non-draft PR targeting main at $run_head_sha; nothing to promote." >> "$GITHUB_STEP_SUMMARY"
+    exit 0
+  fi
+  test "$matching_count" = 1
   pr_number=$(jq -r '.[0].number' <<<"$matching_prs")
   head_sha="$run_head_sha"
 else
@@ -409,6 +417,7 @@ echo "source-run-url=$source_run_url" >> "$GITHUB_OUTPUT"`,
           },
           {
             name: 'Checkout trusted validator only',
+            if: hasSnapshotIdentity,
             ...pinnedAction('checkoutV4'),
             with: {
               ref: '${{ github.workflow_sha }}',
@@ -419,6 +428,7 @@ ${topologyPath}`,
           },
           {
             name: 'Use pinned Node validator runtime',
+            if: hasSnapshotIdentity,
             ...pinnedAction('setupNode'),
             with: {
               'node-version': nodeVersion,
@@ -426,6 +436,7 @@ ${topologyPath}`,
           },
           {
             name: 'Download exact-run snapshot candidate',
+            if: hasSnapshotIdentity,
             ...pinnedAction('downloadArtifact'),
             with: {
               name: 'pr-snapshot-${{ steps.identity.outputs.head-sha }}-${{ steps.identity.outputs.run-attempt }}',
@@ -437,6 +448,7 @@ ${topologyPath}`,
           {
             id: 'validate',
             name: 'Validate immutable snapshot candidate',
+            if: hasSnapshotIdentity,
             env: {
               EXPECTED_HEAD_SHA: '${{ steps.identity.outputs.head-sha }}',
               EXPECTED_PR_NUMBER: '${{ steps.identity.outputs.pr-number }}',
@@ -463,6 +475,7 @@ cp "$PUBLISH_LIST" "$ARTIFACT_DIR/trusted-publish-list.tsv"`,
           },
           {
             name: 'Upload validated snapshot candidate',
+            if: hasSnapshotIdentity,
             ...pinnedAction('uploadArtifact'),
             with: {
               name: 'validated-pr-snapshot-${{ steps.identity.outputs.head-sha }}-${{ steps.identity.outputs.run-id }}-${{ steps.validate.outputs.release-run-attempt }}',
@@ -474,6 +487,7 @@ cp "$PUBLISH_LIST" "$ARTIFACT_DIR/trusted-publish-list.tsv"`,
         ],
       },
       'attest-pr-snapshot': {
+        if: "needs.validate-pr-snapshot.outputs.pr-number != ''",
         needs: ['validate-pr-snapshot'],
         'runs-on': runsOn,
         permissions: {
@@ -544,6 +558,7 @@ jq -n \
         ],
       },
       'authorize-pr-snapshot': {
+        if: "needs.validate-pr-snapshot.outputs.pr-number != ''",
         needs: ['validate-pr-snapshot'],
         'runs-on': runsOn,
         permissions: { contents: 'read', 'pull-requests': 'read' },

@@ -161,6 +161,9 @@ GitHub Actions may omit fork PR associations from workflow-run records. The
 publisher therefore identifies a producer by the exact tuple of head repository,
 head branch, and head SHA, requires it to resolve to exactly one open non-draft
 PR targeting `main`, and binds the manifest to that PR number and run attempt.
+A run without such a PR (a draft, another base, a superseded head, or a closed
+PR) is skipped, not failed. The scheduled scan promotes a PR that is marked ready
+later once it is authorized, while its CI artifact is retained.
 
 Repository-owned PR authorization remains the authoritative review decision plus
 an approval naming the current head. For a fork PR, the persistent

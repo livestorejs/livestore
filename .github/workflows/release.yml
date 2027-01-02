@@ -252,7 +252,12 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
             prs_json=$(gh api --paginate "/repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&per_page=100" --slurp)
             matching_prs=$(jq --arg head_repository "$run_head_repository" --arg head_branch "$run_head_branch" --arg head_sha "$run_head_sha"     '[.[][] | select(.draft == false and .base.ref == "main" and .head.repo.full_name == $head_repository and .head.ref == $head_branch and .head.sha == $head_sha)]'     <<<"$prs_json")
-            test "$(jq 'length' <<<"$matching_prs")" = 1
+            matching_count=$(jq 'length' <<<"$matching_prs")
+            if [ "$matching_count" = 0 ]; then
+              echo "No open, non-draft PR targeting main at $run_head_sha; nothing to promote." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            test "$matching_count" = 1
             pr_number=$(jq -r '.[0].number' <<<"$matching_prs")
             head_sha="$run_head_sha"
           else
@@ -281,6 +286,7 @@ jobs:
           echo "source-run-url=$source_run_url" >> "$GITHUB_OUTPUT"
       - # v4.4.0
         name: Checkout trusted validator only
+        if: steps.identity.outputs.pr-number != ''
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.workflow_sha }}
@@ -290,11 +296,13 @@ jobs:
             scripts/src/generated/release-topology.json
       - # v4.4.0
         name: Use pinned Node validator runtime
+        if: steps.identity.outputs.pr-number != ''
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24.15.0
       - # v4.3.0
         name: Download exact-run snapshot candidate
+        if: steps.identity.outputs.pr-number != ''
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: 'pr-snapshot-${{ steps.identity.outputs.head-sha }}-${{ steps.identity.outputs.run-attempt }}'
@@ -303,6 +311,7 @@ jobs:
           run-id: ${{ steps.identity.outputs.run-id }}
       - id: validate
         name: Validate immutable snapshot candidate
+        if: steps.identity.outputs.pr-number != ''
         env:
           EXPECTED_HEAD_SHA: ${{ steps.identity.outputs.head-sha }}
           EXPECTED_PR_NUMBER: ${{ steps.identity.outputs.pr-number }}
@@ -328,6 +337,7 @@ jobs:
           cp "$PUBLISH_LIST" "$ARTIFACT_DIR/trusted-publish-list.tsv"
       - # v4.6.2
         name: Upload validated snapshot candidate
+        if: steps.identity.outputs.pr-number != ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: 'validated-pr-snapshot-${{ steps.identity.outputs.head-sha }}-${{ steps.identity.outputs.run-id }}-${{ steps.validate.outputs.release-run-attempt }}'
@@ -335,6 +345,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
   attest-pr-snapshot:
+    if: needs.validate-pr-snapshot.outputs.pr-number != ''
     needs: [validate-pr-snapshot]
     runs-on: ubuntu-24.04
     permissions:
@@ -389,6 +400,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
   authorize-pr-snapshot:
+    if: needs.validate-pr-snapshot.outputs.pr-number != ''
     needs: [validate-pr-snapshot]
     runs-on: ubuntu-24.04
     permissions:
