@@ -113,7 +113,7 @@ export const livestoreOnlyCatalog = {
   comlink: '4.4.1',
   'react-window': '1.8.11',
   'monaco-editor': '0.34.1',
-  nanoid: '5.0.9',
+  nanoid: '5.1.16',
   'pretty-bytes': '7.0.1',
   'qrcode-generator': '2.0.4',
   '@iarna/toml': '3.0.0',
