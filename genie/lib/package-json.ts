@@ -183,7 +183,7 @@ const aggregateFromPackages = ({
   packages,
   name,
   extraMembers = [],
-  packageManager = 'pnpm@12.17.0',
+  packageManager = 'pnpm@12.24.0',
 }: AggregateArgs): GenieOutput<AggregateData> => {
   const data = {
     name,
