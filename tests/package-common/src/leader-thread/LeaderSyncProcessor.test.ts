@@ -797,6 +797,57 @@ Vitest.describe.concurrent('LeaderSyncProcessor', { timeout: 60000 }, () => {
     }).pipe(withTestCtx({ syncOptions: { onSyncError: 'shutdown' }, captureShutdown: true })(test)),
   )
 
+  // A client-only event in front of the pending chain must not shift where the leader sees the divergence. Otherwise
+  // the leader rolls back an event the backend already accepted and applies and pushes it a second time.
+  Vitest.live('applies an accepted event once when a client-only event is pending in front of it', (test) =>
+    Effect.gen(function* () {
+      const leaderThreadCtx = yield* LeaderThreadCtx
+      const testContext = yield* TestContext
+
+      yield* testContext.mockSyncBackend.disconnect
+
+      const clientOnlyPair = EventSequenceNumber.Client.nextPair({
+        seqNum: EventSequenceNumber.Client.ROOT,
+        isClientOnly: true,
+      })
+      const clientOnlyEvent = LiveStoreEvent.Client.Encoded.make({
+        name: 'app_configSet',
+        args: { id: 'static-session-id', value: { theme: 'dark' } },
+        seqNum: clientOnlyPair.seqNum,
+        parentSeqNum: clientOnlyPair.parentSeqNum,
+        clientId: leaderThreadCtx.clientId,
+        sessionId: 'static-session-id',
+      })
+      const accepted = testContext.eventFactory.todoCreated.next({ id: 'accepted', text: 'a', completed: false })
+      const divergent = testContext.eventFactory.todoCreated.next({ id: 'divergent', text: 'b', completed: false })
+      yield* leaderThreadCtx.syncProcessor.push([clientOnlyEvent])
+      yield* testContext.pushEncoded(accepted, divergent)
+
+      const remoteFactory = makeEventFactory({
+        client: EventFactory.clientIdentity('other-client', 'static-session-id'),
+      })
+      remoteFactory.todoCreated.advanceTo(2, 1)
+      const remote = remoteFactory.todoCreated.next({ id: 'remote', text: 'x', completed: false })
+      yield* testContext.mockSyncBackend.advance(accepted, remote)
+
+      yield* testContext.mockSyncBackend.connect
+      const [firstPushed] = yield* testContext.mockSyncBackend.pushedEvents.pipe(
+        Stream.take(1),
+        Stream.runCollect,
+        Effect.timeout(3000),
+      )
+
+      expect({ seqNum: firstPushed?.seqNum, args: firstPushed?.args }).toEqual({ seqNum: 3, args: divergent.args })
+      expect(yield* Deferred.isDone(testContext.shutdownDeferred)).toBe(false)
+      expect(
+        (yield* StateSqliteDb.StateSqliteDb)
+          .select<{ id: string }>(tables.todos.asSql().query)
+          .map(({ id }) => id)
+          .toSorted(),
+      ).toEqual(['accepted', 'divergent', 'remote'])
+    }).pipe(withTestCtx({ syncOptions: { onSyncError: 'shutdown' }, captureShutdown: true })(test)),
+  )
+
   Vitest.live('many local pushes', (test) =>
     Effect.gen(function* () {
       const leaderThreadCtx = yield* LeaderThreadCtx

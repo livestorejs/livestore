@@ -467,22 +467,21 @@ export const findDivergencePoint = ({
   ignoreClientOnlyEvents: boolean
 }): number => {
   if (ignoreClientOnlyEvents === true) {
-    const filteredExistingEvents = existingEvents.filter((event) => !isClientOnlyEvent(event))
-    const divergencePointWithoutClientOnlyEvents = findDivergencePoint({
-      existingEvents: filteredExistingEvents,
-      incomingEvents,
+    // Both lists need the filter: the caller passes `pending` as either side.
+    const syncedExistingEvents = existingEvents.filter((event) => !isClientOnlyEvent(event))
+    const syncedIncomingEvents = incomingEvents.filter((event) => !isClientOnlyEvent(event))
+    const syncedDivergencePoint = findDivergencePoint({
+      existingEvents: syncedExistingEvents,
+      incomingEvents: syncedIncomingEvents,
       isEqualEvent,
       isClientOnlyEvent,
       ignoreClientOnlyEvents: false,
     })
 
-    if (divergencePointWithoutClientOnlyEvents === -1) return -1
+    if (syncedDivergencePoint === -1) return -1
 
-    const divergencePointEventSequenceNumber = existingEvents[divergencePointWithoutClientOnlyEvents]!.seqNum
-    // Now find the divergence point in the original array
-    return existingEvents.findIndex((event) =>
-      EventSequenceNumber.Client.isEqual(event.seqNum, divergencePointEventSequenceNumber),
-    )
+    // The point is an index into the filtered list, so map it back to `existingEvents`.
+    return existingEvents.indexOf(syncedExistingEvents[syncedDivergencePoint]!)
   }
 
   return existingEvents.findIndex((existingEvent, index) => {
