@@ -254,7 +254,7 @@ jobs:
             matching_prs=$(jq --arg head_repository "$run_head_repository" --arg head_branch "$run_head_branch" --arg head_sha "$run_head_sha"     '[.[][] | select(.draft == false and .base.ref == "main" and .head.repo.full_name == $head_repository and .head.ref == $head_branch and .head.sha == $head_sha)]'     <<<"$prs_json")
             matching_count=$(jq 'length' <<<"$matching_prs")
             if [ "$matching_count" = 0 ]; then
-              echo "No open, non-draft PR at $run_head_sha; nothing to promote." >> "$GITHUB_STEP_SUMMARY"
+              echo "No open, non-draft PR targeting main at $run_head_sha; nothing to promote." >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             test "$matching_count" = 1

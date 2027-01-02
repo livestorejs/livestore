@@ -384,7 +384,7 @@ if [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
     <<<"$prs_json")
   matching_count=$(jq 'length' <<<"$matching_prs")
   if [ "$matching_count" = 0 ]; then
-    echo "No open, non-draft PR at $run_head_sha; nothing to promote." >> "$GITHUB_STEP_SUMMARY"
+    echo "No open, non-draft PR targeting main at $run_head_sha; nothing to promote." >> "$GITHUB_STEP_SUMMARY"
     exit 0
   fi
   test "$matching_count" = 1

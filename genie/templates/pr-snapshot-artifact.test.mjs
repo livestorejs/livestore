@@ -521,9 +521,9 @@ test('generated promotion workflow is anchored to trusted main', async () => {
   )
   const laterSteps = validate.slice(findStep(validate, 'Checkout trusted validator only')).split(/\n {6}- /)
   assert.equal(laterSteps.length, 5)
-  for (const step of laterSteps) assert.match(step, /if: .*steps\.identity\.outputs\.pr-number != ''/)
+  for (const step of laterSteps) assert.match(step, /\n {8}if: steps\.identity\.outputs\.pr-number != ''\n/)
   for (const job of [workflow.slice(attestStart, authorizeStart), workflow.slice(authorizeStart, publishStart)]) {
-    assert.match(job, /\n {4}if: .*needs\.validate-pr-snapshot\.outputs\.pr-number != ''/)
+    assert.match(job, /\n {4}if: needs\.validate-pr-snapshot\.outputs\.pr-number != ''\n/)
   }
   assert.match(workflow, /validated-pr-snapshot-.*release-run-attempt/)
   assert.match(workflow, /promotion-pr-snapshot-.*promotion-attempt/)
